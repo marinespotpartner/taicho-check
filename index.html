@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>体調チェック</title>
+<style>
+  :root { --main: #0b6fa4; --ok: #1a7f4b; --ng: #b3261e; --line: #d5dde3; --bg: #f4f7f9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: #1b2a33; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; line-height: 1.6; }
+  main { max-width: 520px; margin: 0 auto; padding: 16px 16px 120px; }
+  h1 { font-size: 20px; margin: 8px 0 4px; }
+  .sub { color: #51636e; font-size: 14px; margin: 0 0 16px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .q { font-weight: 700; margin: 0 0 10px; font-size: 16px; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .opt { border: 2px solid var(--line); background: #fff; border-radius: 10px; padding: 14px 8px; font-size: 16px; color: #1b2a33; cursor: pointer; }
+  .opt.sel { border-color: var(--main); background: #e6f3fa; font-weight: 700; }
+  label { display: block; font-weight: 700; font-size: 14px; margin: 12px 0 4px; }
+  input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .bar .inner { max-width: 520px; margin: 0 auto; }
+  button.main { width: 100%; padding: 15px; font-size: 17px; font-weight: 700; color: #fff; background: var(--main); border: 0; border-radius: 10px; cursor: pointer; }
+  button.main:disabled { background: #a9b8c1; cursor: default; }
+  .note { font-size: 13px; color: #51636e; margin: 8px 0 0; }
+  .err { color: var(--ng); font-weight: 700; margin: 10px 0 0; }
+  .result { text-align: center; padding: 28px 12px; }
+  .result .big { font-size: 28px; font-weight: 700; margin: 8px 0; }
+  .result.ok .big { color: var(--ok); }
+  .result.ng .big { color: var(--ng); }
+  .msg { text-align: center; color: #51636e; margin-top: 40px; }
+</style>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+<body>
+<main id="app"><p class="msg">読み込み中です…</p></main>
+
+<script>
+// ★ここを自分の値に書きかえる（手順の案内に沿って入れる）
+var LIFF_ID = 'ここにLIFF IDを入れる';
+var API_URL = 'ここにApps Scriptのウェブアプリ URLを入れる';
+
+var app = document.getElementById('app');
+var idToken = null;
+var questions = [];
+var answers = [];
+
+var ERRORS = {
+  invalid_token: 'ログインの有効期限が切れました。LINEからもう一度開いてください。',
+  not_registered: '先に登録が必要です。',
+  not_found: '名簿と一致しませんでした。入力を確かめてください。それでも登録できないときは、スタッフに連絡してください。',
+  too_many: '入力の間違いが続いたため、しばらく時間をおいてからもう一度お試しください。',
+  bad_input: '入力が足りません。みょうじ・なまえ・生年月日をすべて入れてください。',
+  bad_answers: '回答に問題がありました。最初からやり直してください。'
+};
+
+function errText(code) { return ERRORS[code] || ('エラーが起きました（' + code + '）'); }
+
+function el(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k === 'text') e.textContent = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function (c) { e.appendChild(c); });
+  return e;
+}
+
+function clear() { while (app.firstChild) app.removeChild(app.firstChild); }
+
+function api(action, data) {
+  var body = JSON.stringify(Object.assign({ action: action, idToken: idToken }, data || {}));
+  // text/plain にすると、ブラウザの事前確認（プリフライト）が要らずに送れる
+  return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body })
+    .then(function (r) { return r.json(); });
+}
+
+function showMessage(text, isErr) {
+  clear();
+  app.appendChild(el('p', { class: isErr ? 'err' : 'msg', text: text }));
+}
+
+function showRegister(first) {
+  clear();
+  app.appendChild(el('h1', { text: '初回登録' }));
+  app.appendChild(el('p', { class: 'sub', text: '最初の1回だけ登録します。名簿に登録している内容を入れてください。' }));
+  var card = el('div', { class: 'card' });
+  var myoji = el('input', { type: 'text', autocomplete: 'off', placeholder: '例: さいとう' });
+  var namae = el('input', { type: 'text', autocomplete: 'off', placeholder: '例: りょうた' });
+  var birth = el('input', { type: 'date' });
+  card.appendChild(el('label', { text: 'みょうじ（ひらがな）' })); card.appendChild(myoji);
+  card.appendChild(el('label', { text: 'なまえ（ひらがな）' })); card.appendChild(namae);
+  card.appendChild(el('label', { text: '生年月日' })); card.appendChild(birth);
+  var err = el('p', { class: 'err' });
+  card.appendChild(err);
+  app.appendChild(card);
+  var btn = el('button', { class: 'main', type: 'button', text: '登録する' });
+  btn.addEventListener('click', function () {
+    err.textContent = '';
+    btn.disabled = true;
+    api('register', { myoji: myoji.value, namae: namae.value, birth: birth.value }).then(function (r) {
+      if (!r.ok) { err.textContent = errText(r.error); btn.disabled = false; return; }
+      return api('init').then(function (r2) {
+        if (!r2.ok) { showMessage(errText(r2.error), true); return; }
+        questions = r2.questions;
+        showForm(r2);
+      });
+    }).catch(function (e) { err.textContent = '通信に失敗しました。もう一度お試しください。'; btn.disabled = false; });
+  });
+  app.appendChild(el('div', { class: 'bar' }, [el('div', { class: 'inner' }, [btn])]));
+}
+
+function showForm(info) {
+  clear();
+  answers = new Array(questions.length).fill(null);
+  app.appendChild(el('h1', { text: '体調チェック' }));
+  app.appendChild(el('p', { class: 'sub', text: info.name + ' さん / 今日の体調を答えてください' }));
+  if (info.today) {
+    app.appendChild(el('p', { class: 'note', text: '今日はすでに回答済みです（' + info.today.result + '）。回答し直すこともできます。' }));
+  }
+  var submit = el('button', { class: 'main', type: 'button', text: '回答する' });
+  submit.disabled = true;
+  var err = el('p', { class: 'err' });
+
+  function refresh() { submit.disabled = answers.some(function (a) { return a === null; }); }
+
+  questions.forEach(function (q, i) {
+    var card = el('div', { class: 'card' });
+    card.appendChild(el('p', { class: 'q', text: (i + 1) + '. ' + q.text }));
+    var box = el('div', { class: 'opts' });
+    [q.ok, q.ng].forEach(function (label) {
+      var b = el('button', { class: 'opt', type: 'button', text: label });
+      b.addEventListener('click', function () {
+        answers[i] = label;
+        Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('sel'); });
+        b.classList.add('sel');
+        refresh();
+      });
+      box.appendChild(b);
+    });
+    card.appendChild(box);
+    app.appendChild(card);
+  });
+
+  app.appendChild(err);
+  submit.addEventListener('click', function () {
+    err.textContent = '';
+    submit.disabled = true;
+    submit.textContent = '送信中…';
+    api('submit', { answers: answers }).then(function (r) {
+      if (!r.ok) {
+        err.textContent = errText(r.error);
+        submit.textContent = '回答する';
+        submit.disabled = false;
+        if (r.error === 'invalid_token') setTimeout(function () { location.reload(); }, 2000);
+        return;
+      }
+      showResult(r);
+    }).catch(function () {
+      err.textContent = '通信に失敗しました。もう一度お試しください。';
+      submit.textContent = '回答する';
+      submit.disabled = false;
+    });
+  });
+  app.appendChild(el('div', { class: 'bar' }, [el('div', { class: 'inner' }, [submit])]));
+}
+
+function showResult(r) {
+  clear();
+  var ok = r.result === 'OK';
+  var box = el('div', { class: 'card result ' + (ok ? 'ok' : 'ng') });
+  box.appendChild(el('div', { class: 'big', text: ok ? 'OK' : '確認が必要です' }));
+  if (ok) {
+    box.appendChild(el('p', { text: '回答ありがとうございました。' }));
+  } else {
+    box.appendChild(el('p', { text: '回答を受け付けました。次の項目の確認が必要です。' }));
+    box.appendChild(el('p', { text: r.items.join('、') }));
+    box.appendChild(el('p', { text: '集合したら、スタッフに伝えてください。' }));
+  }
+  app.appendChild(box);
+  var close = el('button', { class: 'main', type: 'button', text: '閉じる' });
+  close.addEventListener('click', function () { if (liff.isInClient()) liff.closeWindow(); else window.close(); });
+  app.appendChild(el('div', { class: 'bar' }, [el('div', { class: 'inner' }, [close])]));
+}
+
+function main() {
+  liff.init({ liffId: LIFF_ID, withLoginOnExternalBrowser: true }).then(function () {
+    if (!liff.isLoggedIn()) { liff.login(); return; }
+    idToken = liff.getIDToken();
+    return api('init').then(function (r) {
+      if (!r.ok) { showMessage(errText(r.error), true); return; }
+      questions = r.questions;
+      if (!r.registered) showRegister(); else showForm(r);
+    });
+  }).catch(function (e) {
+    showMessage('開けませんでした。LINEからもう一度開いてください。', true);
+  });
+}
+
+main();
+</script>
+</body>
+</html>
