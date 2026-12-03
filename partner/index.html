@@ -582,6 +582,24 @@ function showHealth() {
 function showResult(r) {
   clear();
   var ok = r.result === 'OK';
+  if (S.flow === 'guide') {
+    // ガイド受付：メディカルチェックとダイバーコードは、紙でスタッフが案内する
+    var gbox = el('div', { class: 'card result ok' });
+    gbox.appendChild(el('div', { class: 'big', text: '受付完了' }));
+    gbox.appendChild(el('p', { text: '・メディカルチェック\n・責任あるダイバーコード\nの回答をお願いします。' }));
+    gbox.appendChild(el('p', { text: 'スタッフがご案内します。' }));
+    gbox.style.whiteSpace = 'pre-line';
+    app.appendChild(gbox);
+    if (!ok) {
+      var nbox = el('div', { class: 'card result ng' });
+      nbox.appendChild(el('p', { text: '体調チェックで、確認が必要な項目があります。' }));
+      nbox.appendChild(el('p', { text: r.items.join('、') }));
+      nbox.appendChild(el('p', { text: 'スタッフに伝えてください。' }));
+      app.appendChild(nbox);
+    }
+    bar([btn('閉じる', 'main', function () { if (liff.isInClient()) liff.closeWindow(); else window.close(); })]);
+    return;
+  }
   var box = el('div', { class: 'card result ' + (ok ? 'ok' : 'ng') });
   box.appendChild(el('div', { class: 'big', text: ok ? '受付完了' : '確認が必要です' }));
   if (ok) {
