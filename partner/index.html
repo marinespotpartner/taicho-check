@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>セルフダイビング 受付</title>
+<title>パートナー受付</title>
 <style>
   :root { --main: #122e4d; --accent: #1f7fae; --tint: #e2f0f7; --ok: #1a7f4b; --ng: #b3261e; --line: #d3e0e8; --bg: #eef5f9; }
   * { box-sizing: border-box; }
@@ -626,37 +626,20 @@ function showShopForm(info) {
   date.addEventListener('input', function () { D.date = date.value; });
   app.appendChild(c1);
 
-  // ダイブ内容（1行ごとに、ナイト有無 と 内容）
+  // ダイブ内容（ナイト有無 と 内容 を1つ選ぶ）
   app.appendChild(el('h2', { text: 'ダイブ内容' }));
-  var divesBox = el('div');
-  app.appendChild(divesBox);
-  function renderDives() {
-    while (divesBox.firstChild) divesBox.removeChild(divesBox.firstChild);
-    D.dives.forEach(function (d, i) {
-      var card = el('div', { class: 'card dive' });
-      card.appendChild(el('p', { class: 'q', text: (i + 1) + '行目' }));
-      var row = el('div', { class: 'row2' });
-      var a = el('div'), b = el('div');
-      var night = field(a, 'ナイト', select(['無', '有'], d.night));
-      var kind = field(b, '内容', select(KINDS, d.kind));
-      night.options[0].remove(); kind.options[0].remove();   // 「選んでください」を消す
-      night.value = d.night; kind.value = d.kind;
-      row.appendChild(a); row.appendChild(b);
-      card.appendChild(row);
-      night.addEventListener('change', function () { d.night = night.value; });
-      kind.addEventListener('change', function () { d.kind = kind.value; });
-      if (D.dives.length > 1) {
-        var del = btn('この行を消す', 'small', function () { D.dives.splice(i, 1); renderDives(); });
-        del.style.marginTop = '12px';
-        card.appendChild(del);
-      }
-      divesBox.appendChild(card);
-    });
-    if (D.dives.length < 10) {
-      divesBox.appendChild(btn('＋ 1行追加', 'sub2', function () { D.dives.push({ night: '無', kind: 'ファン' }); renderDives(); }));
-    }
-  }
-  renderDives();
+  var c0 = el('div', { class: 'card' });
+  var row0 = el('div', { class: 'row2' });
+  var a0 = el('div'), b0 = el('div');
+  var night = field(a0, 'ナイト', select(['無', '有'], D.dives[0].night));
+  var kind = field(b0, '内容', select(KINDS, D.dives[0].kind));
+  night.options[0].remove(); kind.options[0].remove();   // 「選んでください」を消す
+  night.value = D.dives[0].night; kind.value = D.dives[0].kind;
+  row0.appendChild(a0); row0.appendChild(b0);
+  c0.appendChild(row0);
+  night.addEventListener('change', function () { D.dives[0].night = night.value; });
+  kind.addEventListener('change', function () { D.dives[0].kind = kind.value; });
+  app.appendChild(c0);
 
   // 人数・本数
   var c2 = el('div', { class: 'card' });
