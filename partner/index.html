@@ -651,7 +651,7 @@ function showShopForm(info) {
   c2.appendChild(row);
   var total = el('p', { class: 'note' });
   c2.appendChild(total);
-  var expected = field(c2, '合計予想本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: D.expected }));
+  var expected = field(c2, '合計タンク本数(予定)（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: D.expected }));
   function refreshTotal() {
     var t = (parseInt(staffN.value, 10) || 0) + (parseInt(guestN.value, 10) || 0);
     total.textContent = '合計人数：' + t + '名（スタッフ ' + (parseInt(staffN.value, 10) || 0) + '名 ＋ ゲスト ' + (parseInt(guestN.value, 10) || 0) + '名）';
@@ -717,7 +717,7 @@ function showShopForm(info) {
     if (!D.date) { err.textContent = '日付を入れてください。'; return; }
     if (!(staffC >= 1)) { err.textContent = 'スタッフ人数を入れてください（1名以上）。'; return; }
     if (!(guestC >= 0)) { err.textContent = 'ゲスト人数を入れてください（いない場合は0）。'; return; }
-    if (!(exp >= 0) || D.expected === '') { err.textContent = '合計予想本数を入れてください。'; return; }
+    if (!(exp >= 0) || D.expected === '') { err.textContent = '合計タンク本数(予定)を入れてください。'; return; }
     var named = D.guests.filter(function (g) { return g.name.trim(); });
     if (named.length > guestC) { err.textContent = 'ゲスト一覧の人数が、ゲスト人数より多くなっています。'; return; }
     err.textContent = '';
