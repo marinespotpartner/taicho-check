@@ -617,7 +617,7 @@ function showShopForm(info) {
   app.appendChild(el('p', { class: 'sub', text: '本日のご利用内容を入れてください。' }));
 
   var top = el('div', { class: 'card' });
-  kv(top, [['ショップ名', info.shop.name], ['スタッフ', info.staffName], ['緊急連絡先', info.shop.emergency || '（未登録）']]);
+  kv(top, [['ショップ名', info.shop.name], ['スタッフ', info.staffName]]);
   app.appendChild(top);
 
   var c1 = el('div', { class: 'card' });
