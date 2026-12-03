@@ -100,6 +100,24 @@
   button.rv-main:disabled { background: #d9b79d; cursor: default; }
   button.rv-ghost { width: 100%; padding: 14px; font-size: 15px; font-weight: 700; letter-spacing: .05em; color: #122e4d; background: #fff; border: 1px solid #c9d6de; border-radius: 0; cursor: pointer; font-family: inherit; }
 
+  .rv-done-h { display: flex; align-items: center; gap: 12px; margin: 16px 0 0; }
+  .rv-done-h .ck { width: 42px; height: 42px; border-radius: 50%; background: #c4580a; display: flex; align-items: center; justify-content: center; flex: none; }
+  .rv-done-h b { font-size: 26px; letter-spacing: .05em; color: #122e4d; line-height: 1.3; }
+  .rv-sum { margin: 22px 0 0; padding: 16px 18px; border: 1px solid #d9e3e9; font-size: 14px; line-height: 1.8; white-space: pre-line; }
+  .rv-sum .t { display: flex; justify-content: space-between; font-weight: 700; font-size: 16px; }
+  .rv-sum .t span + span { font-size: 13px; color: #a85a0a; }
+  .rv-rib { display: flex; justify-content: center; margin-top: 30px; }
+  .rv-rib span { padding: 7px 34px; background: #122e4d; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .24em; }
+  .rv-steps { margin-top: 18px; }
+  .rv-step { display: flex; align-items: center; gap: 14px; padding: 14px; border: 2.5px solid #122e4d; border-radius: 22px; }
+  .rv-step.on { border-color: #c4580a; }
+  .rv-step .tl { width: 62px; height: 62px; border-radius: 14px; background: #122e4d; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; }
+  .rv-step.on .tl { background: #c4580a; }
+  .rv-step .tl i { font-style: normal; font-size: 12px; font-weight: 700; letter-spacing: .14em; }
+  .rv-step .tl div { display: flex; margin-top: 2px; }
+  .rv-step .tx b { display: block; font-size: 18px; letter-spacing: .05em; color: #122e4d; }
+  .rv-step .tx span { display: block; font-size: 13px; font-weight: 500; color: #4a5f6d; line-height: 1.65; margin-top: 3px; }
+  .rv-conn { width: 16px; height: 22px; margin: 0 auto; background: #122e4d; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -1279,19 +1297,48 @@ function showReserveForm(kind) {
     api('reserveSubmit', { kind: kind, dates: dates, count: String(parseInt(D.count, 10)), detail: detail, note: D.note, name: D.name, phone: phone, email: D.email.trim() })
       .then(function (r) {
         if (!r.ok) { send.disabled = false; send.textContent = 'この内容で予約する'; err.textContent = errText(r.error); return; }
-        showReserveDone(kind, r.dates);
+        showReserveDone(kind, r.dates, String(parseInt(D.count, 10)), detail);
       }).catch(function () { send.disabled = false; send.textContent = 'この内容で予約する'; err.textContent = '通信に失敗しました。もう一度お試しください。'; });
   });
   bar([send, btn('戻る', 'rv-ghost', showReserveHome)]);
 }
 
-function showReserveDone(kind, dates) {
+var RV_IC = {
+  chk: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+  chat: '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H10l-4 3.5V16H4z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
+  flag: '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="6" width="24" height="18" fill="#fff"/><path d="M3 24L27 6" stroke="#122e4d" stroke-width="5"/><rect x="3" y="6" width="24" height="18" fill="none" stroke="#fff" stroke-width="1.5"/></svg>',
+  chkS: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+};
+
+function showReserveDone(kind, dates, count, detail) {
   clear();
-  rvHead('予約');
-  var box = el('div', { class: 'card result ok', style: 'margin-top:26px' });
-  box.appendChild(el('div', { class: 'big', text: '予約を受け付けました' }));
-  box.appendChild(el('p', { text: kind + '／' + dates.map(fmtDate).join('、') }));
-  box.appendChild(el('p', { text: kind === 'セルフ' ? 'ご来店をお待ちしています。当日は「セルフ受付」をお願いします。' : 'スタッフが内容を確認して、ご連絡します。連絡があるまでは、予約はまだ確定していません。' }));
+  document.documentElement.classList.add('rv');
+  app.appendChild(el('img', { class: 'rv-logo', src: 'logo.png', alt: 'MARINE SPOT PARTNER' }));
+  app.appendChild(el('div', { class: 'rv-bar' }));
+  var h = el('div', { class: 'rv-done-h' }, [el('div', { class: 'ck' }), el('b', { text: '予約を受け付けました' })]);
+  h.firstChild.innerHTML = RV_IC.chkS;
+  app.appendChild(h);
+
+  var self = kind === 'セルフ';
+  var sum = el('div', { class: 'rv-sum' }, [
+    el('div', { class: 't' }, [el('span', { text: kind + 'の予約' }), el('span', { text: self ? '受付済' : '確認中' })]),
+    el('div', { text: dates.map(fmtDate).join('、') + '\n' + count + '名' + (detail ? '／' + detail : '') })
+  ]);
+  app.appendChild(sum);
+
+  app.appendChild(el('div', { class: 'rv-rib' }, [el('span', { text: 'HOW IT WORKS' })]));
+  var steps = [
+    ['01', '予約', '受け付けました', RV_IC.chk, true],
+    ['02', self ? 'ご来店' : 'スタッフから連絡', self ? 'ご来店をお待ちしています。' : '内容を確認して、ご連絡します。連絡があるまで、予約はまだ確定していません。', RV_IC.chat, false],
+    ['03', '当日', '受付で「' + kind + '受付」をお願いします。スタッフがご案内します。', RV_IC.flag, false]
+  ];
+  var box = el('div', { class: 'rv-steps' });
+  steps.forEach(function (s, i) {
+    var tl = el('div', { class: 'tl' }, [el('i', { text: s[0] }), el('div')]);
+    tl.lastChild.innerHTML = s[3];
+    box.appendChild(el('div', { class: 'rv-step' + (s[4] ? ' on' : '') }, [tl, el('div', { class: 'tx' }, [el('b', { text: s[1] }), el('span', { text: s[2] })])]));
+    if (i < steps.length - 1) box.appendChild(el('div', { class: 'rv-conn' }));
+  });
   app.appendChild(box);
   bar([btn('予約の画面に戻る', 'rv-main', startReserve), btn('受付のホームへ', 'rv-ghost', function () { document.documentElement.classList.remove('rv'); showHome(); })]);
 }
