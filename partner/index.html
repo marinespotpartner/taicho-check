@@ -97,6 +97,7 @@ var ERRORS = {
   terms_changed: '規約が更新されました。最初からやり直してください。',
   terms_missing: '規約が読み込めませんでした。スタッフに連絡してください。',
   guardian_required: '20歳未満の方は、保護者の同意が必要です。',
+  bad_phone: '電話番号は、10〜11桁の数字で入れてください。',
   quote_not_agreed: '前データの引用に同意がありません。',
   not_registered: '前のデータが見つかりませんでした。情報を入れ直してください。'
 };
@@ -258,12 +259,22 @@ function showProfile() {
       if (!v[required[i]]) { err.textContent = '入力が足りない項目があります。'; return; }
     }
     if (!/^\d+$/.test(v.dives) || !/^\d+$/.test(v.oseDives)) { err.textContent = '本数は数字で入れてください。'; return; }
+    v.phone = normPhone(v.phone); v.ecPhone = normPhone(v.ecPhone);
+    if (!okPhone(v.phone)) { err.textContent = '電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
+    if (!okPhone(v.ecPhone)) { err.textContent = '緊急連絡先の電話番号は、10〜11桁の数字で入れてください。'; return; }
     if (!S.photo) { err.textContent = 'ライセンスカードの写真を入れてください。'; return; }
     S.profile = v;
     if (S.mode === 'first') showTerms(); else nextAfterProfileAndTerms();
   });
   bar([next]);
 }
+
+// 電話番号：全角数字→半角、ハイフン・空白を取る。10〜11桁の数字だけOK
+function normPhone(s) {
+  return String(s || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+    .replace(/[-ー－‐−\s]/g, '');
+}
+function okPhone(s) { return /^\d{10,11}$/.test(s); }
 
 // 写真を小さくしてから送る（長辺1280px・JPEG）
 function readPhoto(file) {
@@ -367,7 +378,9 @@ function showGuardian() {
   app.appendChild(err);
   bar([btn('次へ', 'main', function () {
     if (!chk.checked || !name.value.trim() || !phone.value.trim()) { err.textContent = '同意のチェックと、保護者の氏名・電話番号を入れてください。'; return; }
-    S.guardian = { agree: true, name: name.value.trim(), phone: phone.value.trim() };
+    var gp = normPhone(phone.value);
+    if (!okPhone(gp)) { err.textContent = '保護者の電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
+    S.guardian = { agree: true, name: name.value.trim(), phone: gp };
     showPlan();
   })]);
 }
