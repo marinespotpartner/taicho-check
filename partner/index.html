@@ -224,6 +224,14 @@ function nextAfterProfileAndTerms() {
 }
 
 // 1) お客様情報の入力
+function isOwner() { return !!(S.init && S.init.owner); }
+// 管理者だけ：空の必須項目を、仮の値で埋めて進められる（テスト用）
+function dummyPhoto() {
+  var c = document.createElement('canvas'); c.width = 120; c.height = 76;
+  var x = c.getContext('2d'); x.fillStyle = '#cfe3f3'; x.fillRect(0, 0, 120, 76);
+  x.fillStyle = '#122e4d'; x.font = '14px sans-serif'; x.fillText('TEST', 40, 42);
+  return { mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.8).split(',')[1] };
+}
 var ORGS = ['PADI', 'SSI', 'NAUI', 'その他'];
 var RANKS = ['体験・スキンダイバー', 'オープンウォーター', 'アドバンス', 'レスキュー', 'マスタースクーバダイバー', 'ダイブマスター', 'インストラクター', 'その他'];
 
@@ -295,6 +303,13 @@ function showProfile() {
     var v = {};
     Object.keys(f).forEach(function (k) { v[k] = f[k].value.trim(); });
     if (G) v.oseDives = (S.init.profile && S.init.profile.oseDives) || '';
+    if (isOwner()) {
+      var dm = { name: 'テスト太郎', kana: 'てすと たろう', birth: '1990-01-01', phone: '09000000000', zip: '1000001', address: 'テスト住所',
+        org: 'SSI', rank: 'インストラクター', dives: '1', ecName: 'テスト', ecRel: '母', ecPhone: '09000000001' };
+      if (!G) dm.oseDives = '0';
+      Object.keys(dm).forEach(function (k) { if (!v[k]) v[k] = dm[k]; });
+      if (!S.photo) S.photo = dummyPhoto();
+    }
     var required = ['name', 'kana', 'birth', 'phone', 'zip', 'address', 'org', 'rank', 'dives', 'ecName', 'ecRel', 'ecPhone'];
     if (!G) required.push('oseDives');
     for (var i = 0; i < required.length; i++) {
@@ -476,6 +491,13 @@ function showPlan() {
   bar([btn('次へ（体調チェック）', 'main', function () {
     for (var i = 0; i < S.plan.length; i++) {
       var d = S.plan[i];
+      if (isOwner()) {
+        if (!d.date) d.date = todayStr();
+        if (!d.place.trim()) d.place = 'テスト';
+        if (!d.en) d.en = '09:00';
+        if (!d.ex) d.ex = '09:40';
+        if (d.depth === '') d.depth = '10';
+      }
       if (!d.date || !d.place.trim() || !d.en || !d.ex || d.depth === '') { err.textContent = (i + 1) + '本目の日付・潜水場所・EN時間・EX時間・最大水深を、すべて入れてください。'; return; }
     }
     showHealth();
@@ -513,6 +535,16 @@ function showHealth() {
     app.appendChild(card);
   });
 
+  if (isOwner()) {
+    app.appendChild(btn('（管理者）全部OKで選ぶ', 'sub2', function () {
+      var cards = app.querySelectorAll('.opts');
+      qs.forEach(function (q, i) {
+        S.answers[i] = q.ok;
+        Array.prototype.forEach.call(cards[i].children, function (c) { c.classList.toggle('sel', c.textContent === q.ok); });
+      });
+      refresh();
+    }));
+  }
   app.appendChild(err);
   submit.addEventListener('click', function () {
     err.textContent = '';
@@ -975,6 +1007,19 @@ function showGuideForm() {
       med: details[8].input.value.trim(), ill: details[9].input.value.trim(), other: details[10].input.value.trim(),
       doctorOk: doctor.checked
     };
+    if (isOwner()) {
+      if (!g.d1) g.d1 = todayStr();
+      if (!/^\d+$/.test(g.n1) || Number(g.n1) < 1) g.n1 = '1';
+      if (!g.sex) g.sex = '男性';
+      if (!g.blood) g.blood = 'A';
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.email)) g.email = 'test@example.com';
+      if (!/^\d+(\.\d)?$/.test(g.depth)) g.depth = '10';
+      if (!g.lastPlace) g.lastPlace = 'テスト';
+      if (!g.none && !health.length) g.none = true;
+      if (health.indexOf(8) >= 0 && !g.med) g.med = 'テスト';
+      if (health.indexOf(9) >= 0 && !g.ill) g.ill = 'テスト';
+      if (health.indexOf(10) >= 0 && !g.other) g.other = 'テスト';
+    }
     S.guide = g;
     if (!g.d1 || !/^\d+$/.test(g.n1) || Number(g.n1) < 1) { err.textContent = '予定潜水日と本数を入れてください。'; return; }
     if ((g.d2 || g.n2) && (!g.d2 || !/^\d+$/.test(g.n2) || Number(g.n2) < 1)) { err.textContent = '2日目は、日付と本数をどちらも入れてください（ない場合は両方空欄）。'; return; }
@@ -1033,6 +1078,7 @@ function showGuideTerms() {
   var send = btn('同意して送信する', 'main', function () {
     err.textContent = '';
     var guardian = null;
+    if (isOwner() && !sign.value.trim()) sign.value = (S.profile && S.profile.name) || (S.init.profile && S.init.profile.name) || 'テスト';
     if (!sign.value.trim()) { err.textContent = '参加者署名（お名前）を入れてください。'; return; }
     if (minor) {
       var gp = normPhone(gPhone.value);
