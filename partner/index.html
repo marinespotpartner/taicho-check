@@ -219,6 +219,369 @@ function afterTerms() {
 }
 
 function nextAfterProfileAndTerms() {
+  if (S.flow === 'guide') { showGuideForm(); return; }
+  if (isMinor()) showGuardian(); else showPlan();
+}
+
+// 1) お客様情報の入力
+function isOwner() { return !!(S.init && S.init.owner); }
+// 管理者だけ：空の必須項目を、仮の値で埋めて進められる（テスト用）
+function dummyPhoto() {
+  var c = document.createElement('canvas'); c.width = 120; c.height = 76;
+  var x = c.getContext('2d'); x.fillStyle = '#cfe3f3'; x.fillRect(0, 0, 120, 76);
+  x.fillStyle = '#122e4d'; x.font = '14px sans-serif'; x.fillText('TEST', 40, 42);
+  return { mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.8).split(',')[1] };
+}
+var ORGS = ['PADI', 'SSI', 'NAUI', 'その他'];
+var RANKS = ['体験・スキンダイバー', 'オープンウォーター', 'アドバンス', 'レスキュー', 'マスタースクーバダイバー', 'ダイブマスター', 'インストラクター', 'その他'];
+
+function select(opts, value) {
+  var s = el('select', {}, [el('option', { value: '', text: '選んでください' })]);
+  opts.forEach(function (o) { s.appendChild(el('option', { value: o, text: o })); });
+  if (value) {
+    if (opts.indexOf(value) < 0) s.appendChild(el('option', { value: value, text: value }));
+    s.value = value;
+  }
+  return s;
+}
+
+function showProfile() {
+  clear();
+  var p = S.profile || {};
+  var G = S.flow === 'guide';
+  app.appendChild(el('h1', { text: S.mode === 'first' ? '初回登録' : '情報の入れ直し' }));
+  app.appendChild(el('p', { class: 'sub', text: G ? 'ガイド申込書の内容です。すべて入力してください。' : 'セルフダイビング潜水同意書の内容です。すべて入力してください。' }));
+
+  var c1 = el('div', { class: 'card' });
+  var f = {};
+  f.name = field(c1, '氏名', el('input', { type: 'text', autocomplete: 'name', value: p.name || '' }));
+  f.kana = field(c1, 'ふりがな', el('input', { type: 'text', value: p.kana || '' }));
+  f.birth = field(c1, '生年月日', el('input', { type: 'date', value: p.birth || '' }));
+  f.phone = field(c1, '電話番号', el('input', { type: 'tel', autocomplete: 'tel', value: p.phone || '', placeholder: '09012345678' }));
+  f.zip = field(c1, '郵便番号', el('input', { type: 'tel', autocomplete: 'postal-code', value: p.zip || '', placeholder: '4100000' }));
+  f.address = field(c1, '住所', el('input', { type: 'text', autocomplete: 'street-address', value: p.address || '' }));
+  app.appendChild(c1);
+
+  var c2 = el('div', { class: 'card' });
+  f.org = field(c2, '指導団体', select(ORGS, p.org));
+  f.rank = field(c2, 'ランク', select(RANKS, p.rank));
+  f.dives = field(c2, '経験本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: p.dives || '' }));
+  if (!G) f.oseDives = field(c2, '大瀬での経験本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: p.oseDives || '' }));
+  f.lastDive = field(c2, '前回のダイビング実施日（初めての方は空欄）', el('input', { type: 'date', value: p.lastDive || '' }));
+  app.appendChild(c2);
+
+  var c3 = el('div', { class: 'card' });
+  c3.appendChild(el('h2', { text: '緊急連絡先' }));
+  f.ecName = field(c3, '氏名', el('input', { type: 'text', value: p.ecName || '' }));
+  f.ecRel = field(c3, '続柄', el('input', { type: 'text', value: p.ecRel || '', placeholder: '例: 母' }));
+  f.ecPhone = field(c3, '電話番号', el('input', { type: 'tel', value: p.ecPhone || '' }));
+  app.appendChild(c3);
+
+  var c4 = el('div', { class: 'card' });
+  c4.appendChild(el('h2', { text: 'ライセンスカードの写真' }));
+  c4.appendChild(el('p', { class: 'note', text: 'カードの表面が読める写真を、撮影または選択してください。' }));
+  var file = el('input', { type: 'file', accept: 'image/*' });
+  var prev = el('img', { class: 'preview', alt: '' });
+  prev.style.display = 'none';
+  if (S.photo) { prev.src = 'data:image/jpeg;base64,' + S.photo.data; prev.style.display = 'block'; }
+  file.addEventListener('change', function () {
+    if (!file.files || !file.files[0]) return;
+    readPhoto(file.files[0]).then(function (data) {
+      S.photo = { mime: 'image/jpeg', data: data };
+      prev.src = 'data:image/jpeg;base64,' + data;
+      prev.style.display = 'block';
+    }).catch(function () { err.textContent = errText('bad_photo'); });
+  });
+  c4.appendChild(file);
+  c4.appendChild(prev);
+  app.appendChild(c4);
+
+  var err = el('p', { class: 'err' });
+  app.appendChild(err);
+
+  var next = btn('次へ', 'main', function () {
+    var v = {};
+    Object.keys(f).forEach(function (k) { v[k] = f[k].value.trim(); });
+    if (G) v.oseDives = (S.init.profile && S.init.profile.oseDives) || '';
+    if (isOwner()) {
+      var dm = { name: 'テスト太郎', kana: 'てすと たろう', birth: '1990-01-01', phone: '09000000000', zip: '1000001', address: 'テスト住所',
+        org: 'SSI', rank: 'インストラクター', dives: '1', ecName: 'テスト', ecRel: '母', ecPhone: '09000000001' };
+      if (!G) dm.oseDives = '0';
+      Object.keys(dm).forEach(function (k) { if (!v[k]) v[k] = dm[k]; });
+      if (!S.photo) S.photo = dummyPhoto();
+    }
+    var required = ['name', 'kana', 'birth', 'phone', 'zip', 'address', 'org', 'rank', 'dives', 'ecName', 'ecRel', 'ecPhone'];
+    if (!G) required.push('oseDives');
+    for (var i = 0; i < required.length; i++) {
+      if (!v[required[i]]) { err.textContent = '入力が足りない項目があります。'; return; }
+    }
+    if (!/^\d+$/.test(v.dives) || (v.oseDives !== '' && !/^\d+$/.test(v.oseDives))) { err.textContent = '本数は数字で入れてください。'; return; }
+    v.phone = normPhone(v.phone); v.ecPhone = normPhone(v.ecPhone);
+    if (!okPhone(v.phone)) { err.textContent = '電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
+    if (!okPhone(v.ecPhone)) { err.textContent = '緊急連絡先の電話番号は、10〜11桁の数字で入れてください。'; return; }
+    if (!S.photo) { err.textContent = 'ライセンスカードの写真を入れてください。'; return; }
+    S.profile = v;
+    if (S.mode === 'first' && !G) showTerms(); else nextAfterProfileAndTerms();
+  });
+  bar([next]);
+}
+
+// 電話番号：全角数字→半角、ハイフン・空白を取る。10〜11桁の数字だけOK
+function normPhone(s) {
+  return String(s || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+    .replace(/[-ー－‐−\s]/g, '');
+}
+function okPhone(s) { return /^\d{10,11}$/.test(s); }
+
+// 写真を小さくしてから送る（長辺1280px・JPEG）
+function readPhoto(file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var max = 1280, w = img.width, h = img.height;
+      var scale = Math.min(1, max / Math.max(w, h));
+      var cv = document.createElement('canvas');
+      cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      resolve(cv.toDataURL('image/jpeg', 0.8).split(',')[1]);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('img')); };
+    img.src = url;
+  });
+}
+
+// 2) 規約（全文を毎回すべて表示する）
+function showTerms() {
+  clear();
+  S.termsAgree = false;
+  app.appendChild(el('h1', { text: '規約の確認' }));
+  app.appendChild(el('p', { class: 'sub', text: 'セルフダイビング潜水同意書です。最後まで読んでください。' }));
+  app.appendChild(el('div', { class: 'card' }, [el('div', { class: 'terms', text: S.init.terms.text })]));
+  var chk = el('input', { type: 'checkbox' });
+  var lab = el('label', { class: 'check' }, [chk, el('span', { text: '上記の内容をすべて読み、理解したうえで同意します。' })]);
+  app.appendChild(el('div', { class: 'card' }, [lab]));
+  var next = btn('同意して次へ', 'main', function () { S.termsAgree = true; afterTerms(); });
+  next.disabled = true;
+  chk.addEventListener('change', function () { next.disabled = !chk.checked; });
+  bar([next]);
+}
+
+// 3) 2回目以降: 前のデータを使うか
+function kv(card, rows) {
+  var g = el('div', { class: 'kv' });
+  rows.forEach(function (r) {
+    g.appendChild(el('div', { text: r[0] }));
+    g.appendChild(el('div', { text: r[1] || '-' }));
+  });
+  card.appendChild(g);
+}
+
+function showUsePrev() {
+  clear();
+  var p = S.init.profile;
+  app.appendChild(el('h1', { text: '前のデータを使用しますか？' }));
+  var card = el('div', { class: 'card' });
+  kv(card, [
+    ['氏名', p.name], ['ふりがな', p.kana], ['生年月日', p.birth], ['電話番号', p.phone],
+    ['住所', p.zip + ' ' + p.address], ['指導団体', p.org], ['ランク', p.rank],
+    ['経験本数', p.dives + '本'], ['大瀬での経験本数', p.oseDives === '' ? '' : p.oseDives + '本'],
+    ['前回のダイビング', p.lastDive], ['緊急連絡先', p.ecName + '（' + p.ecRel + '）' + p.ecPhone]
+  ]);
+  app.appendChild(card);
+  app.appendChild(el('p', { class: 'note', text: '「いいえ」を選ぶと、情報を入れ直します。' }));
+  bar([
+    btn('はい', 'main', showQuote),
+    btn('いいえ（入れ直す）', 'sub2', function () {
+      S.useExisting = false; S.quoteConsent = false; S.photo = null;
+      S.profile = Object.assign({}, S.init.profile);
+      showProfile();
+    })
+  ]);
+}
+
+function showQuote() {
+  clear();
+  app.appendChild(el('h1', { text: '前データの引用' }));
+  app.appendChild(el('div', { class: 'card' }, [el('p', { text: '前のデータを引用することに同意しますか？' })]));
+  bar([
+    btn('はい', 'main', function () {
+      S.useExisting = true; S.quoteConsent = true;
+      S.profile = Object.assign({}, S.init.profile);
+      nextAfterProfileAndTerms();
+    }),
+    btn('いいえ（入れ直す）', 'sub2', function () {
+      S.useExisting = false; S.quoteConsent = false; S.photo = null;
+      S.profile = Object.assign({}, S.init.profile);
+      showProfile();
+    })
+  ]);
+}
+
+// 4) 20歳未満: 保護者の同意（毎回）
+function showGuardian() {
+  clear();
+  app.appendChild(el('h1', { text: '保護者の同意' }));
+  app.appendChild(el('p', { class: 'sub', text: '20歳未満の方は、保護者の同意が必要です。' }));
+  var card = el('div', { class: 'card' });
+  card.appendChild(el('div', { class: 'terms', text: '私は、上記の参加者の保護者（親権者）です。参加者が20歳未満であることを理解したうえで、本同意書の内容をすべて読み、参加者がスキューバダイビングを行うことに同意します。' }));
+  var chk = el('input', { type: 'checkbox' });
+  card.appendChild(el('label', { class: 'check' }, [chk, el('span', { text: '上記に同意します。' })]));
+  var name = field(card, '保護者の氏名', el('input', { type: 'text', value: S.guardian.name }));
+  var phone = field(card, '保護者の電話番号', el('input', { type: 'tel', value: S.guardian.phone }));
+  app.appendChild(card);
+  var err = el('p', { class: 'err' });
+  app.appendChild(err);
+  bar([btn('次へ', 'main', function () {
+    if (!chk.checked || !name.value.trim() || !phone.value.trim()) { err.textContent = '同意のチェックと、保護者の氏名・電話番号を入れてください。'; return; }
+    var gp = normPhone(phone.value);
+    if (!okPhone(gp)) { err.textContent = '保護者の電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
+    S.guardian = { agree: true, name: name.value.trim(), phone: gp };
+    showPlan();
+  })]);
+}
+
+// 5) 潜水計画（1日に複数本）
+function showPlan() {
+  clear();
+  if (!S.plan.length) S.plan = [{ date: todayStr(), place: '', en: '', ex: '', depth: '' }];
+  app.appendChild(el('h1', { text: '潜水計画' }));
+  app.appendChild(el('p', { class: 'sub', text: '潜る予定を入れてください。すべて必須です。' }));
+  var list = el('div');
+  app.appendChild(list);
+  var err = el('p', { class: 'err' });
+
+  function render() {
+    while (list.firstChild) list.removeChild(list.firstChild);
+    S.plan.forEach(function (d, i) {
+      var card = el('div', { class: 'card dive' });
+      card.appendChild(el('h2', { text: (i + 1) + '本目' }));
+      var date = field(card, '日付', el('input', { type: 'date', value: d.date }));
+      var place = field(card, '潜水場所', el('input', { type: 'text', value: d.place, placeholder: '例: 湾内' }));
+      var row = el('div', { class: 'row2' });
+      var enBox = el('div'); var exBox = el('div');
+      var en = field(enBox, 'EN時間', el('input', { type: 'time', value: d.en }));
+      var ex = field(exBox, 'EX時間', el('input', { type: 'time', value: d.ex }));
+      row.appendChild(enBox); row.appendChild(exBox);
+      card.appendChild(row);
+      var depth = field(card, '最大水深（m）', el('input', { type: 'number', inputmode: 'decimal', min: '0', step: '0.1', value: d.depth }));
+      date.addEventListener('input', function () { d.date = date.value; });
+      place.addEventListener('input', function () { d.place = place.value; });
+      en.addEventListener('input', function () { d.en = en.value; });
+      ex.addEventListener('input', function () { d.ex = ex.value; });
+      depth.addEventListener('input', function () { d.depth = depth.value; });
+      if (S.plan.length > 1) {
+        var del = btn('この本を消す', 'small', function () { S.plan.splice(i, 1); render(); });
+        del.style.marginTop = '12px';
+        card.appendChild(del);
+      }
+      list.appendChild(card);
+    });
+    var add = btn('＋ 1本追加', 'sub2', function () {
+      var last = S.plan[S.plan.length - 1];
+      S.plan.push({ date: last ? last.date : todayStr(), place: '', en: '', ex: '', depth: '' });
+      render();
+    });
+    list.appendChild(add);
+  }
+  render();
+  app.appendChild(err);
+
+  bar([btn('次へ（体調チェック）', 'main', function () {
+    for (var i = 0; i < S.plan.length; i++) {
+      var d = S.plan[i];
+      if (isOwner()) {
+        if (!d.date) d.date = todayStr();
+        if (!d.place.trim()) d.place = 'テスト';
+        if (!d.en) d.en = '09:00';
+        if (!d.ex) d.ex = '09:40';
+        if (d.depth === '') d.depth = '10';
+      }
+      if (!d.date || !d.place.trim() || !d.en || !d.ex || d.depth === '') { err.textContent = (i + 1) + '本目の日付・潜水場所・EN時間・EX時間・最大水深を、すべて入れてください。'; return; }
+    }
+    showHealth();
+  })]);
+}
+
+// 6) 体調チェック → 保存
+function showHealth() {
+  clear();
+  var qs = S.init.questions;
+  S.answers = new Array(qs.length).fill(null);
+  app.appendChild(el('h1', { text: '体調チェック' }));
+  app.appendChild(el('p', { class: 'sub', text: '今日の体調を答えてください' }));
+  var submit = el('button', { class: 'main', type: 'button', text: '回答して完了' });
+  submit.disabled = true;
+  var err = el('p', { class: 'err' });
+
+  function refresh() { submit.disabled = S.answers.some(function (a) { return a === null; }); }
+
+  qs.forEach(function (q, i) {
+    var card = el('div', { class: 'card' });
+    card.appendChild(el('p', { class: 'q', text: (i + 1) + '. ' + q.text }));
+    var box = el('div', { class: 'opts' });
+    [q.ok, q.ng].forEach(function (label) {
+      var b = el('button', { class: 'opt', type: 'button', text: label });
+      b.addEventListener('click', function () {
+        S.answers[i] = label;
+        Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('sel'); });
+        b.classList.add('sel');
+        refresh();
+      });
+      box.appendChild(b);
+    });
+    card.appendChild(box);
+    app.appendChild(card);
+  });
+
+  if (isOwner()) {
+    app.appendChild(btn('（管理者）全部OKで選ぶ', 'sub2', function () {
+      var cards = app.querySelectorAll('.opts');
+      qs.forEach(function (q, i) {
+        S.answers[i] = q.ok;
+        Array.prototype.forEach.call(cards[i].children, function (c) { c.classList.toggle('sel', c.textContent === q.ok); });
+      });
+      refresh();
+    }));
+  }
+  app.appendChild(err);
+  submit.addEventListener('click', function () {
+    err.textContent = '';
+    submit.disabled = true;
+    submit.textContent = '送信中…（少し時間がかかります）';
+    var payload = {
+      termsAgree: S.termsAgree,
+      termsVersion: S.init.terms.version,
+      useExisting: S.useExisting,
+      quoteConsent: S.quoteConsent,
+      profile: S.useExisting ? null : S.profile,
+      photo: S.useExisting ? null : S.photo,
+      guardian: isMinor() ? S.guardian : null,
+      plan: S.plan.map(function (d) { return { date: d.date, place: d.place, en: d.en, ex: d.ex, depth: d.depth }; }),
+      answers: S.answers
+    };
+    api('submit', payload).then(function (r) {
+      if (!r.ok) {
+        err.textContent = errText(r.error);
+        submit.textContent = '回答して完了';
+        submit.disabled = false;
+        if (r.error === 'invalid_token') setTimeout(function () { location.reload(); }, 2000);
+        return;
+      }
+      showResult(r);
+    }).catch(function () {
+      err.textContent = '通信に失敗しました。もう一度お試しください。';
+      submit.textContent = '回答して完了';
+      submit.disabled = false;
+    });
+  });
+  bar([submit]);
+}
+
+function showResult(r) {
+  clear();
+  var ok = r.result === 'OK';
   if (S.flow === 'guide') {
     // ガイド受付：メディカルチェックとダイバーコードは、紙でスタッフが案内する
     var gbox = el('div', { class: 'card result ' + (ok ? 'ok' : 'ng') });
