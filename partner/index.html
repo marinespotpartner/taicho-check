@@ -202,7 +202,7 @@ function showHome() {
     });
     app.appendChild(b);
   }
-  item('ガイド受付', 'ガイドツアーでご利用の方（ガイド申込書・病歴チェック）', true, startGuide);
+  item('ガイド受付', 'ガイドツアーでご利用の方（ガイド申込書・体調チェック）', true, startGuide);
   item('セルフ受付', 'セルフダイビングでご利用の方（同意書・潜水計画・体調チェック）', true, function () { S.flow = 'self'; start(); });
   item('ショップ受付', 'ショップ（団体）でご利用の方', true, startShop);
   app.appendChild(err);
@@ -895,23 +895,10 @@ function showShopResult(r) {
 
 // ---------------------------------------------------------------------------
 // ガイド受付（ガイド申込書のオンライン版）
-//   初回     : お客様情報 → ガイド申込書・病歴チェック → 確認書（規約）の同意と署名
-//   2回目以降: 前のデータを使う？ → (引用の同意 / 入れ直し) → ガイド申込書・病歴チェック → 確認書の同意と署名
+//   初回     : お客様情報 → ガイド申込書 → 当日の体調チェック → 送信
+//   2回目以降: 前のデータを使う？ → (引用の同意 / 入れ直し) → ガイド申込書 → 当日の体調チェック → 送信
+//   病歴チェック（メディカルチェック）と確認書（ダイバーコード）は、紙で受け取る
 // ---------------------------------------------------------------------------
-
-var GUIDE_HEALTH = [
-  '現在風邪を引いている、鼻がつまっている',
-  '花粉症やその他アレルギーがある',
-  '耳の病歴がある（中耳炎、外耳炎など）',
-  '呼吸器系の病歴がある（ぜんそく、肺炎、肺結核、自然気胸など）',
-  '循環器系の病歴がある（心臓障害、不整脈、高血圧、狭心症など）',
-  '妊娠中である',
-  '糖尿病である',
-  '閉所恐怖症である',
-  '常用している薬がある',
-  '現在、通院中である、または薬を服用中である',
-  '上記以外で自身の健康について不安がある'
-];
 
 function startGuide() {
   S.flow = 'guide';
@@ -924,7 +911,7 @@ function showGuideForm() {
   clear();
   var G = S.guide = S.guide || {};
   app.appendChild(el('h1', { text: 'ガイド申込書' }));
-  app.appendChild(el('p', { class: 'sub', text: 'ご希望の内容と、病歴チェックを入力してください。' }));
+  app.appendChild(el('p', { class: 'sub', text: 'ご希望の内容を入力してください。' }));
 
   var c1 = el('div', { class: 'card' });
   c1.appendChild(el('h2', { text: '予定潜水日・本数' }));
@@ -945,67 +932,14 @@ function showGuideForm() {
   note.value = G.note || '';
   app.appendChild(c2);
 
-  // 病歴チェック
-  var c3 = el('div', { class: 'card' });
-  c3.appendChild(el('h2', { text: '病歴チェック' }));
-  c3.appendChild(el('p', { class: 'note', text: 'ダイビングを行うには、肉体的・精神的に健康であることが第一です。当てはまるものにすべてチェックしてください。病状によっては、参加をお断りしたり、医師の診断書が必要になることがあります。複数日ご参加の方は、体調に変化があったら必ずご相談ください。' }));
-  var checks = [];
-  var details = {};
-  function detail(i, label) {
-    var inp = el('input', { type: 'text', placeholder: label });
-    var wrap = el('div', { class: 'detail' }, [inp]);
-    wrap.style.display = 'none';
-    details[i] = { wrap: wrap, input: inp };
-    return wrap;
-  }
-  var sel = {};
-  var noneChk = el('input', { type: 'checkbox' });
-  var doctor = el('input', { type: 'checkbox' });
-  var doctorWrap;
-  function sync() {
-    var any = checks.some(function (c) { return c.checked; });
-    doctorWrap.style.display = any ? 'block' : 'none';
-    if (!any) doctor.checked = false;
-    [8, 9, 10].forEach(function (i) { details[i].wrap.style.display = checks[i].checked ? 'block' : 'none'; });
-  }
-  GUIDE_HEALTH.forEach(function (t, i) {
-    var chk = el('input', { type: 'checkbox' });
-    checks.push(chk);
-    chk.checked = !!(G.health && G.health.indexOf(i) >= 0);
-    chk.addEventListener('change', function () { if (chk.checked) noneChk.checked = false; sync(); });
-    c3.appendChild(el('label', { class: 'check' }, [chk, el('span', { text: t })]));
-    if (i === 8) c3.appendChild(detail(8, '薬品名・病状'));
-    if (i === 9) c3.appendChild(detail(9, '病名'));
-    if (i === 10) c3.appendChild(detail(10, '内容'));
-  });
-  if (G.med) details[8].input.value = G.med;
-  if (G.ill) details[9].input.value = G.ill;
-  if (G.other) details[10].input.value = G.other;
-  noneChk.checked = !!G.none;
-  noneChk.addEventListener('change', function () {
-    if (noneChk.checked) checks.forEach(function (c) { c.checked = false; });
-    sync();
-  });
-  c3.appendChild(el('label', { class: 'check' }, [noneChk, el('span', { text: '以上のどれにも当てはまらない' })]));
-  doctorWrap = el('div', {}, [el('label', { class: 'check' }, [doctor, el('span', { text: '上記の項目について、問題ないと医師の診断がある、またはスタッフに確認のうえ自分で問題ないと判断している（すでに完治している等）' })])]);
-  doctor.checked = !!G.doctorOk;
-  c3.appendChild(doctorWrap);
-  app.appendChild(c3);
-  sync();
-
   var err = el('p', { class: 'err' });
   app.appendChild(err);
   var send = btn('次へ（体調チェック）', 'main', function () {
     err.textContent = '';
-    var health = [];
-    checks.forEach(function (c, i) { if (c.checked) health.push(i); });
     var g = {
       d1: d1.value, n1: n1.value.trim(), d2: d2.value, n2: n2.value.trim(),
       sex: sex.value, blood: blood.value, email: email.value.trim(), depth: depth.value.trim(),
-      lastPlace: lastPlace.value.trim(), note: note.value.trim(),
-      health: health, none: noneChk.checked,
-      med: details[8].input.value.trim(), ill: details[9].input.value.trim(), other: details[10].input.value.trim(),
-      doctorOk: doctor.checked
+      lastPlace: lastPlace.value.trim(), note: note.value.trim()
     };
     if (isOwner()) {
       if (!g.d1) g.d1 = todayStr();
@@ -1015,10 +949,6 @@ function showGuideForm() {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.email)) g.email = 'test@example.com';
       if (!/^\d+(\.\d)?$/.test(g.depth)) g.depth = '10';
       if (!g.lastPlace) g.lastPlace = 'テスト';
-      if (!g.none && !health.length) g.none = true;
-      if (health.indexOf(8) >= 0 && !g.med) g.med = 'テスト';
-      if (health.indexOf(9) >= 0 && !g.ill) g.ill = 'テスト';
-      if (health.indexOf(10) >= 0 && !g.other) g.other = 'テスト';
     }
     S.guide = g;
     if (!g.d1 || !/^\d+$/.test(g.n1) || Number(g.n1) < 1) { err.textContent = '予定潜水日と本数を入れてください。'; return; }
@@ -1026,29 +956,19 @@ function showGuideForm() {
     if (!g.sex || !g.blood) { err.textContent = '性別と血液型を選んでください。'; return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.email)) { err.textContent = 'メールアドレスを正しく入れてください。'; return; }
     if (!/^\d+(\.\d)?$/.test(g.depth)) { err.textContent = '経験最大深度は、数字で入れてください。'; return; }
-    if (!g.none && !health.length) { err.textContent = '病歴チェックは、当てはまる項目か「どれにも当てはまらない」を選んでください。'; return; }
-    if (health.indexOf(8) >= 0 && !g.med) { err.textContent = '常用している薬の、薬品名と病状を入れてください。'; return; }
-    if (health.indexOf(9) >= 0 && !g.ill) { err.textContent = '通院中・服薬中の病名を入れてください。'; return; }
-    if (health.indexOf(10) >= 0 && !g.other) { err.textContent = '健康の不安の内容を入れてください。'; return; }
     showGuideDaily();
   });
   bar([send]);
 }
 
-// ガイドの確認書（規約）。{氏名}{団体ランク}{日付}は、入力済みの内容に置きかえて表示する
-function jpDate(s) {
-  var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  return m ? m[1] + '年' + Number(m[2]) + '月' + Number(m[3]) + '日' : '';
-}
-
-// ガイド：当日の体調チェック（セルフと同じ質問）→ 確認書へ
+// ガイド：当日の体調チェック（セルフと同じ質問）→ 送信
 function showGuideDaily() {
   clear();
   var qs = S.init.questions;
   S.answers = new Array(qs.length).fill(null);
   app.appendChild(el('h1', { text: '当日の体調チェック' }));
   app.appendChild(el('p', { class: 'sub', text: '今日の体調を答えてください' }));
-  var next = el('button', { class: 'main', type: 'button', text: '次へ（確認書）' });
+  var next = el('button', { class: 'main', type: 'button', text: '送信する' });
   next.disabled = true;
   function refresh() { next.disabled = S.answers.some(function (a) { return a === null; }); }
   qs.forEach(function (q, i) {
@@ -1078,87 +998,38 @@ function showGuideDaily() {
       refresh();
     }));
   }
-  next.addEventListener('click', function () { showGuideTerms(); });
-  bar([next]);
-}
-
-function showGuideTerms() {
-  clear();
-  var t = S.init.guideTerms;
-  if (!t) { showMessage('確認書が読み込めませんでした。スタッフに連絡してください。', true); return; }
-  var p = S.useExisting ? S.init.profile : S.profile;
-  var text = t.text
-    .replace(/\{氏名\}/g, p.name)
-    .replace(/\{団体ランク\}/g, p.org + ' ' + p.rank)
-    .replace(/\{日付\}/g, jpDate(S.guide.d1));
-  var minor = ageOn(p.birth, todayStr()) < 18;
-  app.appendChild(el('h1', { text: '確認書' }));
-  app.appendChild(el('p', { class: 'sub', text: '最後まで読んで、同意と署名をしてください。' }));
-  app.appendChild(el('div', { class: 'card' }, [el('div', { class: 'terms', text: text })]));
-
-  var c = el('div', { class: 'card' });
-  var chk = el('input', { type: 'checkbox' });
-  c.appendChild(el('label', { class: 'check' }, [chk, el('span', { text: '上記の内容をすべて読み、理解したうえで同意します。' })]));
-  var sign = field(c, '参加者署名（お名前を入力）', el('input', { type: 'text', autocomplete: 'name', value: '' }));
-  c.appendChild(el('p', { class: 'note', text: '日付：' + todayStr().replace(/-/g, '/') }));
-  app.appendChild(c);
-
-  var gChk, gName, gPhone;
-  if (minor) {
-    var c2 = el('div', { class: 'card' });
-    c2.appendChild(el('h2', { text: '親権者の署名（18歳未満の方）' }));
-    gChk = el('input', { type: 'checkbox' });
-    c2.appendChild(el('label', { class: 'check' }, [gChk, el('span', { text: '私は参加者の親権者です。上記の確認書を読み、参加者がダイビングツアーに参加することに同意します。' })]));
-    gName = field(c2, '親権者署名（お名前を入力）', el('input', { type: 'text', value: '' }));
-    gPhone = field(c2, '親権者の電話番号', el('input', { type: 'tel', value: '' }));
-    app.appendChild(c2);
-  }
-
   var err = el('p', { class: 'err' });
   app.appendChild(err);
-  var send = btn('同意して送信する', 'main', function () {
-    err.textContent = '';
-    var guardian = null;
-    if (isOwner() && !sign.value.trim()) sign.value = (S.profile && S.profile.name) || (S.init.profile && S.init.profile.name) || 'テスト';
-    if (!sign.value.trim()) { err.textContent = '参加者署名（お名前）を入れてください。'; return; }
-    if (minor) {
-      var gp = normPhone(gPhone.value);
-      if (!gChk.checked || !gName.value.trim() || !gp) { err.textContent = '親権者の同意のチェックと、署名・電話番号を入れてください。'; return; }
-      if (!okPhone(gp)) { err.textContent = '親権者の電話番号は、10〜11桁の数字で入れてください。'; return; }
-      guardian = { agree: true, name: gName.value.trim(), phone: gp };
+  next.addEventListener('click', function () { submitGuide(next, err); });
+  bar([next, btn('戻る', 'sub2', showGuideForm)]);
+}
+
+function submitGuide(next, err) {
+  err.textContent = '';
+  next.disabled = true;
+  next.textContent = '送信中…（少し時間がかかります）';
+  api('guideSubmit', {
+    useExisting: S.useExisting,
+    quoteConsent: S.quoteConsent,
+    profile: S.useExisting ? null : S.profile,
+    photo: S.useExisting ? null : S.photo,
+    guide: S.guide,
+    answers: S.answers
+  }).then(function (r) {
+    if (!r.ok) {
+      err.textContent = errText(r.error);
+      next.textContent = '送信する';
+      next.disabled = false;
+      if (r.error === 'invalid_token') setTimeout(function () { location.reload(); }, 2000);
+      return;
     }
-    send.disabled = true;
-    send.textContent = '送信中…（少し時間がかかります）';
-    api('guideSubmit', {
-      termsAgree: true,
-      termsVersion: t.version,
-      sign: sign.value.trim(),
-      guardian: guardian,
-      useExisting: S.useExisting,
-      quoteConsent: S.quoteConsent,
-      profile: S.useExisting ? null : S.profile,
-      photo: S.useExisting ? null : S.photo,
-      guide: S.guide,
-      answers: S.answers
-    }).then(function (r) {
-      if (!r.ok) {
-        err.textContent = errText(r.error);
-        send.textContent = '同意して送信する';
-        send.disabled = false;
-        if (r.error === 'invalid_token') setTimeout(function () { location.reload(); }, 2000);
-        return;
-      }
-      S.guide = null;
-      showResult(r);
-    }).catch(function () {
-      err.textContent = '通信に失敗しました。もう一度お試しください。';
-      send.textContent = '同意して送信する';
-      send.disabled = false;
-    });
+    S.guide = null;
+    showResult(r);
+  }).catch(function () {
+    err.textContent = '通信に失敗しました。もう一度お試しください。';
+    next.textContent = '送信する';
+    next.disabled = false;
   });
-  send.disabled = true;
-  chk.addEventListener('change', function () { send.disabled = !chk.checked; });
-  bar([send, btn('戻る', 'sub2', showGuideForm)]);
 }
 
 
