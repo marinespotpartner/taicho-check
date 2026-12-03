@@ -114,6 +114,8 @@ var ERRORS = {
   not_registered: '前のデータが見つかりませんでした。情報を入れ直してください。',
   not_linked: 'ショップの紐づけがまだ済んでいません。スタッフにお伝えください。',
   bad_shop_input: '入力が足りないか、形式が正しくありません。もう一度確かめてください。',
+  shop_exists: '同じ電話番号のショップが、すでに登録されています。「ショップとの紐づけ」から、お名前を送ってください。',
+  already_linked: 'すでにショップに紐づいています。ショップ受付からご利用ください。',
   bad_email: 'メールアドレスの形式が正しくありません。もう一度確かめてください。',
   busy: 'ただいま混み合っています。少し待ってから、もう一度お試しください。'
 };
@@ -576,8 +578,23 @@ function startShop() {
     if (!r.ok) { showMessage(errText(r.error), true); return; }
     if (r.state === 'linked') showShopForm(r);
     else if (r.state === 'pending') showShopPending();
-    else showShopLink();
+    else showShopChoose();
   }).catch(function () { showMessage('通信に失敗しました。もう一度お試しください。', true); });
+}
+
+function showShopChoose() {
+  clear();
+  app.appendChild(el('h1', { text: 'ショップ受付' }));
+  app.appendChild(el('p', { class: 'sub', text: 'はじめてご利用の方は、あてはまるほうを選んでください' }));
+  function item(title, desc, fn) {
+    var t = el('div', { class: 't' }, [el('span', { text: title }), el('span', { class: 'go', text: '›' })]);
+    var b = el('button', { class: 'home-btn', type: 'button' }, [t, el('div', { class: 'd', text: desc })]);
+    b.addEventListener('click', fn);
+    app.appendChild(b);
+  }
+  item('パートナーが初めてのスタッフさま', 'ショップはすでに登録済みの方', showShopLink);
+  item('ショップさまの新規登録はこちら', 'ショップがまだ登録されていない方', showShopRegister);
+  bar([btn('戻る', 'sub2', showHome)]);
 }
 
 function showShopPending() {
@@ -594,7 +611,8 @@ function showShopPending() {
 function showShopLink() {
   clear();
   app.appendChild(el('h1', { text: 'ショップ受付' }));
-  app.appendChild(el('p', { class: 'sub', text: 'はじめての方は、ショップとの紐づけが必要です。下の内容を送ってください。確認が済むと、ご利用いただけます。' }));
+  app.appendChild(el('h2', { text: 'パートナーが初めてのスタッフさま' }));
+  app.appendChild(el('p', { class: 'sub', text: 'ショップとの紐づけが必要です。下の内容を送ってください。確認が済むと、ご利用いただけます。' }));
   var card = el('div', { class: 'card' });
   var name = field(card, 'お名前', el('input', { type: 'text', autocomplete: 'name' }));
   var shop = field(card, 'ショップ名', el('input', { type: 'text' }));
@@ -617,8 +635,96 @@ function showShopLink() {
       send.disabled = false; send.textContent = '送信する';
     });
   });
-  bar([send, btn('戻る', 'sub2', showHome)]);
+  bar([send, btn('戻る', 'sub2', showShopChoose)]);
 }
+
+// ショップの新規登録（登録した人は、そのショップのスタッフとして、すぐ受付ができる）
+function showShopRegister() {
+  clear();
+  app.appendChild(el('h1', { text: 'ショップの新規登録' }));
+  app.appendChild(el('p', { class: 'sub', text: 'ショップの情報を入力してください。登録が終わると、すぐ受付ができます。' }));
+  var f = {};
+
+  var c1 = el('div', { class: 'card' });
+  c1.appendChild(el('h2', { text: 'ショップ' }));
+  f.kana = field(c1, 'ショップ名（ふりがな）', el('input', { type: 'text' }));
+  f.name = field(c1, 'ショップ名', el('input', { type: 'text' }));
+  f.hasStore = field(c1, '店舗の有無', select(['あり', 'なし']));
+  f.zip = field(c1, '店舗の郵便番号（店舗ありの方）', el('input', { type: 'tel', autocomplete: 'postal-code', placeholder: '4100000' }));
+  f.address = field(c1, '店舗の住所（店舗ありの方）', el('input', { type: 'text' }));
+  f.tel = field(c1, '店舗の電話番号', el('input', { type: 'tel', placeholder: '0559451234' }));
+  f.injury = field(c1, '傷害保険の有無', select(['あり', 'なし']));
+  app.appendChild(c1);
+
+  var c2 = el('div', { class: 'card' });
+  c2.appendChild(el('h2', { text: '代表者' }));
+  f.repKana = field(c2, '氏名（ふりがな）', el('input', { type: 'text' }));
+  f.repName = field(c2, '氏名', el('input', { type: 'text' }));
+  f.org = field(c2, '指導団体', select(ORGS));
+  f.license = field(c2, 'ライセンス', el('input', { type: 'text', placeholder: '例: OWSI / Divemaster' }));
+  f.proNo = field(c2, 'プロ番号', el('input', { type: 'text' }));
+  f.repMobile = field(c2, '携帯番号', el('input', { type: 'tel', placeholder: '09012345678' }));
+  f.liability = field(c2, '賠償責任保険の有無', select(['あり', 'なし']));
+  c2.appendChild(el('p', { class: 'note', text: '電話番号は、店舗の電話番号か代表者の携帯番号の、どちらか1つは必ず入れてください。' }));
+  app.appendChild(c2);
+
+  var c3 = el('div', { class: 'card' });
+  c3.appendChild(el('h2', { text: '受付をする方' }));
+  var isRep = el('input', { type: 'checkbox' });
+  isRep.checked = true;
+  c3.appendChild(el('label', { class: 'check' }, [isRep, el('span', { text: '受付をするのは、代表者本人です' })]));
+  var staffWrap = el('div', {});
+  var staffName = field(staffWrap, '受付をする方のお名前', el('input', { type: 'text', autocomplete: 'name' }));
+  staffWrap.style.display = 'none';
+  c3.appendChild(staffWrap);
+  isRep.addEventListener('change', function () { staffWrap.style.display = isRep.checked ? 'none' : 'block'; });
+  app.appendChild(c3);
+
+  var err = el('p', { class: 'err' });
+  app.appendChild(err);
+  var send = btn('登録する', 'main', function () {
+    err.textContent = '';
+    var v = {};
+    Object.keys(f).forEach(function (k) { v[k] = f[k].value.trim(); });
+    v.tel = normPhone(v.tel); v.repMobile = normPhone(v.repMobile);
+    var need = ['kana', 'name', 'hasStore', 'injury', 'repKana', 'repName', 'org', 'license', 'proNo', 'liability'];
+    for (var i = 0; i < need.length; i++) {
+      if (!v[need[i]]) { err.textContent = '入力が足りない項目があります。'; return; }
+    }
+    if (v.hasStore === 'あり' && (!v.zip || !v.address)) { err.textContent = '店舗ありの場合は、郵便番号と住所を入れてください。'; return; }
+    if (!v.tel && !v.repMobile) { err.textContent = '店舗の電話番号か、代表者の携帯番号を、どちらか1つ入れてください。'; return; }
+    if ((v.tel && !okPhone(v.tel)) || (v.repMobile && !okPhone(v.repMobile))) { err.textContent = '電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
+    v.isRep = isRep.checked;
+    v.staffName = staffName.value.trim();
+    if (!v.isRep && !v.staffName) { err.textContent = '受付をする方のお名前を入れてください。'; return; }
+    send.disabled = true; send.textContent = '登録中…';
+    api('shopRegister', { shop: v }).then(function (r) {
+      if (!r.ok) {
+        err.textContent = errText(r.error);
+        send.disabled = false; send.textContent = '登録する';
+        if (r.error === 'already_linked') setTimeout(startShop, 1500);
+        return;
+      }
+      showShopRegistered(r);
+    }).catch(function () {
+      err.textContent = '通信に失敗しました。もう一度お試しください。';
+      send.disabled = false; send.textContent = '登録する';
+    });
+  });
+  bar([send, btn('戻る', 'sub2', showShopChoose)]);
+}
+
+function showShopRegistered(r) {
+  clear();
+  app.appendChild(el('h1', { text: 'ショップの新規登録' }));
+  var box = el('div', { class: 'card result ok' });
+  box.appendChild(el('div', { class: 'big', text: '登録が完了しました' }));
+  box.appendChild(el('p', { text: r.shopName + ' を登録しました。' }));
+  box.appendChild(el('p', { text: 'このまま、ショップ受付に進めます。' }));
+  app.appendChild(box);
+  bar([btn('受付に進む', 'main', startShop)]);
+}
+
 
 function showShopForm(info) {
   clear();
