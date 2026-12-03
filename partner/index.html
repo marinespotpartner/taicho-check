@@ -54,6 +54,14 @@
   @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
   .hero svg { display: block; width: 100%; height: 26px; margin-top: 6px; }
   .opt, button.main, button.sub2 { -webkit-tap-highlight-color: transparent; }
+  .home-btn { display: block; width: 100%; text-align: left; background: #fff; border: 2px solid var(--main); border-radius: 14px; padding: 18px 16px; margin-bottom: 12px; cursor: pointer; box-shadow: 0 2px 8px rgba(18,46,77,.08); -webkit-tap-highlight-color: transparent; }
+  .home-btn .t { font-size: 20px; font-weight: 700; color: var(--main); display: flex; align-items: center; justify-content: space-between; }
+  .home-btn .d { font-size: 14px; color: #51636e; margin-top: 4px; }
+  .home-btn .go { color: var(--accent); font-size: 22px; }
+  .home-btn.off { border-color: var(--line); box-shadow: none; background: #f6f9fb; }
+  .home-btn.off .t { color: #7d8e98; }
+  .badge { font-size: 12px; font-weight: 700; color: #51636e; background: #e3ebf0; border-radius: 999px; padding: 3px 10px; }
+
 </style>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 </head>
@@ -169,6 +177,26 @@ function field(card, label, input) {
 //   初回      : 情報の登録 → 規約 → (保護者) → 潜水計画 → 体調チェック
 //   2回目以降 : 規約 → 前データを使う？ → (引用の同意 / 入れ直し) → (保護者) → 潜水計画 → 体調チェック
 // ---------------------------------------------------------------------------
+
+// 0) ホーム：受付の種類を選ぶ
+function showHome() {
+  clear();
+  app.appendChild(el('h1', { text: 'パートナー受付' }));
+  app.appendChild(el('p', { class: 'sub', text: 'ご利用の受付を選んでください' }));
+  var err = el('p', { class: 'note' });
+  function item(title, desc, ready, fn) {
+    var t = el('div', { class: 't' }, [el('span', { text: title }), ready ? el('span', { class: 'go', text: '›' }) : el('span', { class: 'badge', text: '準備中' })]);
+    var b = el('button', { class: 'home-btn' + (ready ? '' : ' off'), type: 'button' }, [t, el('div', { class: 'd', text: desc })]);
+    b.addEventListener('click', function () {
+      if (ready) fn(); else err.textContent = '「' + title + '」は、いま準備中です。もうしばらくお待ちください。';
+    });
+    app.appendChild(b);
+  }
+  item('ガイド受付', 'ガイドでご利用の方', false);
+  item('セルフ受付', 'セルフダイビングでご利用の方（同意書・潜水計画・体調チェック）', true, start);
+  item('ショップ受付', 'ショップ（団体）でご利用の方', false);
+  app.appendChild(err);
+}
 
 function start() {
   if (S.mode === 'first') showProfile();
@@ -529,7 +557,7 @@ function main() {
       if (!r.ok) { showMessage(errText(r.error), true); return; }
       S.init = r;
       S.mode = r.registered ? 'return' : 'first';
-      start();
+      showHome();
     });
   }).catch(function () {
     showMessage('開けませんでした。LINEからもう一度開いてください。', true);
