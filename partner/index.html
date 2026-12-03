@@ -202,7 +202,7 @@ function showHome() {
     });
     app.appendChild(b);
   }
-  item('ガイド受付', 'ガイドツアーでご利用の方（ガイド申込書・健康チェック）', true, startGuide);
+  item('ガイド受付', 'ガイドツアーでご利用の方（ガイド申込書・病歴チェック）', true, startGuide);
   item('セルフ受付', 'セルフダイビングでご利用の方（同意書・潜水計画・体調チェック）', true, function () { S.flow = 'self'; start(); });
   item('ショップ受付', 'ショップ（団体）でご利用の方', true, startShop);
   app.appendChild(err);
@@ -895,8 +895,8 @@ function showShopResult(r) {
 
 // ---------------------------------------------------------------------------
 // ガイド受付（ガイド申込書のオンライン版）
-//   初回     : お客様情報 → ガイド申込書・健康チェック → 確認書（規約）の同意と署名
-//   2回目以降: 前のデータを使う？ → (引用の同意 / 入れ直し) → ガイド申込書・健康チェック → 確認書の同意と署名
+//   初回     : お客様情報 → ガイド申込書・病歴チェック → 確認書（規約）の同意と署名
+//   2回目以降: 前のデータを使う？ → (引用の同意 / 入れ直し) → ガイド申込書・病歴チェック → 確認書の同意と署名
 // ---------------------------------------------------------------------------
 
 var GUIDE_HEALTH = [
@@ -924,7 +924,7 @@ function showGuideForm() {
   clear();
   var G = S.guide = S.guide || {};
   app.appendChild(el('h1', { text: 'ガイド申込書' }));
-  app.appendChild(el('p', { class: 'sub', text: 'ご希望の内容と、当日の健康チェックを入力してください。' }));
+  app.appendChild(el('p', { class: 'sub', text: 'ご希望の内容と、病歴チェックを入力してください。' }));
 
   var c1 = el('div', { class: 'card' });
   c1.appendChild(el('h2', { text: '予定潜水日・本数' }));
@@ -945,9 +945,9 @@ function showGuideForm() {
   note.value = G.note || '';
   app.appendChild(c2);
 
-  // 健康チェック
+  // 病歴チェック
   var c3 = el('div', { class: 'card' });
-  c3.appendChild(el('h2', { text: '当日健康チェック' }));
+  c3.appendChild(el('h2', { text: '病歴チェック' }));
   c3.appendChild(el('p', { class: 'note', text: 'ダイビングを行うには、肉体的・精神的に健康であることが第一です。当てはまるものにすべてチェックしてください。病状によっては、参加をお断りしたり、医師の診断書が必要になることがあります。複数日ご参加の方は、体調に変化があったら必ずご相談ください。' }));
   var checks = [];
   var details = {};
@@ -995,7 +995,7 @@ function showGuideForm() {
 
   var err = el('p', { class: 'err' });
   app.appendChild(err);
-  var send = btn('次へ（確認書）', 'main', function () {
+  var send = btn('次へ（体調チェック）', 'main', function () {
     err.textContent = '';
     var health = [];
     checks.forEach(function (c, i) { if (c.checked) health.push(i); });
@@ -1026,11 +1026,11 @@ function showGuideForm() {
     if (!g.sex || !g.blood) { err.textContent = '性別と血液型を選んでください。'; return; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.email)) { err.textContent = 'メールアドレスを正しく入れてください。'; return; }
     if (!/^\d+(\.\d)?$/.test(g.depth)) { err.textContent = '経験最大深度は、数字で入れてください。'; return; }
-    if (!g.none && !health.length) { err.textContent = '健康チェックは、当てはまる項目か「どれにも当てはまらない」を選んでください。'; return; }
+    if (!g.none && !health.length) { err.textContent = '病歴チェックは、当てはまる項目か「どれにも当てはまらない」を選んでください。'; return; }
     if (health.indexOf(8) >= 0 && !g.med) { err.textContent = '常用している薬の、薬品名と病状を入れてください。'; return; }
     if (health.indexOf(9) >= 0 && !g.ill) { err.textContent = '通院中・服薬中の病名を入れてください。'; return; }
     if (health.indexOf(10) >= 0 && !g.other) { err.textContent = '健康の不安の内容を入れてください。'; return; }
-    showGuideTerms();
+    showGuideDaily();
   });
   bar([send]);
 }
@@ -1039,6 +1039,47 @@ function showGuideForm() {
 function jpDate(s) {
   var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   return m ? m[1] + '年' + Number(m[2]) + '月' + Number(m[3]) + '日' : '';
+}
+
+// ガイド：当日の体調チェック（セルフと同じ質問）→ 確認書へ
+function showGuideDaily() {
+  clear();
+  var qs = S.init.questions;
+  S.answers = new Array(qs.length).fill(null);
+  app.appendChild(el('h1', { text: '当日の体調チェック' }));
+  app.appendChild(el('p', { class: 'sub', text: '今日の体調を答えてください' }));
+  var next = el('button', { class: 'main', type: 'button', text: '次へ（確認書）' });
+  next.disabled = true;
+  function refresh() { next.disabled = S.answers.some(function (a) { return a === null; }); }
+  qs.forEach(function (q, i) {
+    var card = el('div', { class: 'card' });
+    card.appendChild(el('p', { class: 'q', text: (i + 1) + '. ' + q.text }));
+    var box = el('div', { class: 'opts' });
+    [q.ok, q.ng].forEach(function (label) {
+      var b = el('button', { class: 'opt', type: 'button', text: label });
+      b.addEventListener('click', function () {
+        S.answers[i] = label;
+        Array.prototype.forEach.call(box.children, function (c) { c.classList.remove('sel'); });
+        b.classList.add('sel');
+        refresh();
+      });
+      box.appendChild(b);
+    });
+    card.appendChild(box);
+    app.appendChild(card);
+  });
+  if (isOwner()) {
+    app.appendChild(btn('（管理者）全部OKで選ぶ', 'sub2', function () {
+      var cards = app.querySelectorAll('.opts');
+      qs.forEach(function (q, i) {
+        S.answers[i] = q.ok;
+        Array.prototype.forEach.call(cards[i].children, function (c) { c.classList.toggle('sel', c.textContent === q.ok); });
+      });
+      refresh();
+    }));
+  }
+  next.addEventListener('click', function () { showGuideTerms(); });
+  bar([next]);
 }
 
 function showGuideTerms() {
@@ -1097,7 +1138,8 @@ function showGuideTerms() {
       quoteConsent: S.quoteConsent,
       profile: S.useExisting ? null : S.profile,
       photo: S.useExisting ? null : S.photo,
-      guide: S.guide
+      guide: S.guide,
+      answers: S.answers
     }).then(function (r) {
       if (!r.ok) {
         err.textContent = errText(r.error);
