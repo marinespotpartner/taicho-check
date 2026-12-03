@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" class="rv">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -118,6 +118,30 @@
   .rv-step .tx b { display: block; font-size: 18px; letter-spacing: .05em; color: #122e4d; }
   .rv-step .tx span { display: block; font-size: 13px; font-weight: 500; color: #4a5f6d; line-height: 1.65; margin-top: 3px; }
   .rv-conn { width: 16px; height: 22px; margin: 0 auto; background: #122e4d; }
+
+  /* ---- 受付も白基調（全画面共通） ---- */
+  .rv main > h1:first-child { position: relative; margin: 0; padding-top: 119px; font-size: 30px; line-height: 1.2; letter-spacing: .05em; color: #122e4d; background: url(logo.png) no-repeat 0 26px / 50px auto; }
+  .rv main > h1:first-child::before { content: ''; position: absolute; left: 0; top: 100px; width: 32px; height: 3px; background: #c4580a; }
+  .rv .sub { margin: 12px 0 18px; font-weight: 500; color: #4a5f6d; letter-spacing: .03em; }
+  .rv h2 { font-size: 17px; letter-spacing: .03em; }
+  .rv label { font-size: 12px; letter-spacing: .08em; color: #4a5f6d; }
+  .rv label.check { font-size: 14px; letter-spacing: 0; color: #122e4d; }
+  .rv input[type=text], .rv input[type=tel], .rv input[type=number], .rv input[type=date], .rv input[type=time], .rv input[type=email], .rv select, .rv textarea { border-color: #c9d6de; border-radius: 0; }
+  .rv button.main { background: #c4580a; border-radius: 0; letter-spacing: .05em; font-family: inherit; }
+  .rv button.main:disabled { background: #d9b79d; }
+  .rv button.sub2 { color: #122e4d; border: 1px solid #c9d6de; border-radius: 0; font-weight: 700; letter-spacing: .05em; font-family: inherit; }
+  .rv button.small { border-radius: 0; border-color: #c9d6de; }
+  .rv .opt { border-radius: 0; border-width: 1px; border-color: #c9d6de; }
+  .rv .opt.sel { border: 2px solid #c4580a; background: #faf3ec; color: #122e4d; }
+  .rv .result:not(.rvd) { border-radius: 0; }
+  .rv-note { margin: 0 0 16px; padding: 12px 16px; border-left: 4px solid #c4580a; background: #faf3ec; font-size: 14px; font-weight: 700; line-height: 1.7; letter-spacing: .03em; color: #122e4d; }
+  .rv-done-h .ck.ng { background: #b3261e; color: #fff; font-size: 24px; font-weight: 700; }
+  .rv-sum .t span + span.tm { color: #51636e; font-weight: 500; }
+  .rv-band { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 10px; padding: 14px 20px; background: #122e4d; color: #fff; border: 0; text-align: left; cursor: pointer; font-family: inherit; }
+  .rv-band b { display: block; font-size: 18px; letter-spacing: .05em; }
+  .rv-band i { display: block; font-style: normal; font-size: 12px; font-weight: 500; margin-top: 2px; color: #c9d6de; }
+  .rv-home-sec { margin-top: 30px; padding-top: 22px; border-top: 1px solid #d9e3e9; }
+  .rv-home-sec .en { font-size: 11px; font-weight: 700; letter-spacing: .2em; color: #1f7fae; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -247,23 +271,34 @@ function field(card, label, input) {
 
 // 0) ホーム：受付の種類を選ぶ
 function showHome() {
-  document.documentElement.classList.remove('rv');
   clear();
-  app.appendChild(el('h1', { text: 'パートナー受付' }));
-  app.appendChild(el('p', { class: 'sub', text: 'ご利用の受付を選んでください' }));
+  rvHead('受付', true, 'RECEPTION');
+  app.appendChild(el('p', { class: 'rv-sub', text: 'ご利用の受付を選んでください' }));
   var err = el('p', { class: 'note' });
-  function item(title, desc, ready, fn) {
-    var t = el('div', { class: 't' }, [el('span', { text: title }), ready ? el('span', { class: 'go', text: '›' }) : el('span', { class: 'badge', text: '準備中' })]);
-    var b = el('button', { class: 'home-btn' + (ready ? '' : ' off'), type: 'button' }, [t, el('div', { class: 'd', text: desc })]);
-    b.addEventListener('click', function () {
-      if (ready) fn(); else err.textContent = '「' + title + '」は、いま準備中です。もうしばらくお待ちください。';
-    });
-    app.appendChild(b);
+  function item(no, kind, title, desc, fn) {
+    var photo = el('div', { class: 'rv-photo' }, [
+      el('img', { src: RV_IMG[kind], alt: '' }),
+      el('div', { class: 'shade' }),
+      el('div', { class: 'no', text: no }),
+      el('div', { class: 'tx' }, [el('b', { text: title }), el('i', { text: desc })])
+    ]);
+    photo.style.height = '176px';
+    photo.addEventListener('click', fn);
+    var go = el('button', { class: 'rv-go', type: 'button' }, [el('span', { text: '受付する' })]);
+    go.insertAdjacentHTML('beforeend', RV_ARROW);
+    go.addEventListener('click', fn);
+    app.appendChild(el('div', { class: 'rv-card' }, [photo, go]));
   }
-  item('ガイド受付', 'ガイドツアーでご利用の方（ガイド申込書・体調チェック）', true, startGuide);
-  item('セルフ受付', 'セルフダイビングでご利用の方（同意書・潜水計画・体調チェック）', true, function () { S.flow = 'self'; start(); });
-  item('ショップ受付', 'ショップ（団体）でご利用の方', true, startShop);
-  item('予約', 'ガイド・セルフ・ショップの予約をする／確認する', true, startReserve);
+  item('01', 'ガイド', 'ガイド受付', 'ガイドツアーでご利用の方\nガイド申込書・体調チェック', startGuide);
+  item('02', 'セルフ', 'セルフ受付', 'セルフダイビングでご利用の方\n同意書・潜水計画・体調チェック', function () { S.flow = 'self'; start(); });
+  item('03', 'ショップ', 'ショップ受付', 'ショップ（団体）でご利用の方', startShop);
+  Array.prototype.forEach.call(app.querySelectorAll('.rv-photo .tx i'), function (i) { i.style.whiteSpace = 'pre-line'; i.style.fontSize = '13px'; i.style.lineHeight = '1.5'; });
+  Array.prototype.forEach.call(app.querySelectorAll('.rv-photo .tx b'), function (b) { b.style.fontSize = '24px'; });
+
+  var band = el('button', { class: 'rv-band', type: 'button' }, [el('span', {}, [el('b', { text: '予約' }), el('i', { text: '予約をする／確認する' })])]);
+  band.insertAdjacentHTML('beforeend', RV_ARROW.replace('#c4580a', '#fff'));
+  band.addEventListener('click', startReserve);
+  app.appendChild(el('div', { class: 'rv-home-sec' }, [el('div', { class: 'en', text: 'RESERVATION' }), band]));
   app.appendChild(err);
 }
 
@@ -311,6 +346,7 @@ function showProfile() {
   app.appendChild(el('h1', { text: S.mode === 'first' ? '初回登録' : '情報の入れ直し' }));
   app.appendChild(el('p', { class: 'sub', text: G ? 'ガイド申込書の内容です。すべて入力してください。' : 'セルフダイビング潜水同意書の内容です。すべて入力してください。' }));
 
+  if (S.mode === 'first') app.appendChild(el('div', { class: 'rv-note', text: '初回のみの登録です。次回以降省略されます。' }));
   var c1 = el('div', { class: 'card' });
   var f = {};
   f.name = field(c1, '氏名', el('input', { type: 'text', autocomplete: 'name', value: p.name || '' }));
@@ -638,42 +674,53 @@ function showHealth() {
   bar([submit]);
 }
 
-function showResult(r) {
+function pad2(n) { return ('0' + n).slice(-2); }
+
+// 受付の完了画面（白基調）
+function showDone(o) {
   clear();
+  app.appendChild(el('img', { class: 'rv-logo', src: 'logo.png', alt: 'MARINE SPOT PARTNER' }));
+  app.appendChild(el('div', { class: 'rv-bar' }));
+  var ck = el('div', { class: 'ck' + (o.ok ? '' : ' ng') });
+  if (o.ok) ck.innerHTML = RV_IC.chkS; else ck.textContent = '!';
+  app.appendChild(el('div', { class: 'rv-done-h' }, [ck, el('b', { text: o.title })]));
+  var d = new Date();
+  var sum = el('div', { class: 'rv-sum' }, [
+    el('div', { class: 't' }, [el('span', { text: o.label }), el('span', { class: 'tm', text: (d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()) })]),
+    el('div', { text: o.lines.join('\n') })
+  ]);
+  app.appendChild(sum);
+  bar(o.buttons);
+}
+
+function closeWin() { if (liff.isInClient()) liff.closeWindow(); else window.close(); }
+function ownName() { return (S.profile && S.profile.name) || (S.init && S.init.profile && S.init.profile.name) || ''; }
+
+function showResult(r) {
   var ok = r.result === 'OK';
+  var nm = ownName();
   if (S.flow === 'guide') {
     // ガイド受付：メディカルチェックとダイバーコードは、紙でスタッフが案内する
-    var gbox = el('div', { class: 'card result ' + (ok ? 'ok' : 'ng') });
-    gbox.appendChild(el('div', { class: 'big', text: ok ? '受付完了' : '確認が必要です' }));
     if (ok) {
-      gbox.appendChild(el('p', { text: '・メディカルチェック\n・責任あるダイバーコード\nの回答をお願いします。' }));
-      gbox.appendChild(el('p', { text: 'スタッフがご案内します。' }));
+      showDone({ ok: true, title: '受付が完了しました', label: 'ガイド受付',
+        lines: (nm ? [nm + ' 様'] : []).concat(['体調チェック・ガイド申込書 送信済み', '', '・メディカルチェック', '・責任あるダイバーコード', 'の回答をお願いします。', 'スタッフがご案内します。']),
+        buttons: [btn('受付のホームへ', 'rv-main', showHome), btn('閉じる', 'rv-ghost', closeWin)] });
     } else {
-      gbox.appendChild(el('p', { text: '回答を受け付けました。次の項目の確認が必要です。' }));
-      gbox.appendChild(el('p', { text: r.items.join('、') }));
-      gbox.appendChild(el('p', { text: '再度回答をお願いします。' }));
-    }
-    gbox.style.whiteSpace = 'pre-line';
-    app.appendChild(gbox);
-    var closeBtn = function (cls) { return btn('閉じる', cls, function () { if (liff.isInClient()) liff.closeWindow(); else window.close(); }); };
-    if (ok) {
-      bar([closeBtn('main')]);
-    } else {
-      bar([btn('もう一度回答する', 'main', function () { S.retry = true; S.guide = S.guideLast; showGuideDaily(); }), closeBtn('sub2')]);
+      showDone({ ok: false, title: '確認が必要です', label: 'ガイド受付',
+        lines: ['回答を受け付けました。', '次の項目の確認が必要です。', r.items.join('、'), '', '再度回答をお願いします。'],
+        buttons: [btn('もう一度回答する', 'rv-main', function () { S.retry = true; S.guide = S.guideLast; showGuideDaily(); }), btn('閉じる', 'rv-ghost', closeWin)] });
     }
     return;
   }
-  var box = el('div', { class: 'card result ' + (ok ? 'ok' : 'ng') });
-  box.appendChild(el('div', { class: 'big', text: ok ? '受付完了' : '確認が必要です' }));
   if (ok) {
-    box.appendChild(el('p', { text: '回答ありがとうございました。' }));
+    showDone({ ok: true, title: '受付が完了しました', label: 'セルフ受付',
+      lines: (nm ? [nm + ' 様'] : []).concat(['回答ありがとうございました。']),
+      buttons: [btn('受付のホームへ', 'rv-main', showHome), btn('閉じる', 'rv-ghost', closeWin)] });
   } else {
-    box.appendChild(el('p', { text: '回答を受け付けました。次の項目の確認が必要です。' }));
-    box.appendChild(el('p', { text: r.items.join('、') }));
-    box.appendChild(el('p', { text: 'スタッフに伝えてください。' }));
+    showDone({ ok: false, title: '確認が必要です', label: 'セルフ受付',
+      lines: ['回答を受け付けました。', '次の項目の確認が必要です。', r.items.join('、'), '', 'スタッフに伝えてください。'],
+      buttons: [btn('閉じる', 'rv-main', closeWin)] });
   }
-  app.appendChild(box);
-  bar([btn('閉じる', 'main', function () { if (liff.isInClient()) liff.closeWindow(); else window.close(); })]);
 }
 
 
@@ -965,13 +1012,9 @@ function showShopForm(info) {
 }
 
 function showShopResult(r) {
-  clear();
-  var box = el('div', { class: 'card result ok' });
-  box.appendChild(el('div', { class: 'big', text: '受付完了' }));
-  box.appendChild(el('p', { text: '合計 ' + r.total + '名で受け付けました。' }));
-  box.appendChild(el('p', { text: 'ご利用ありがとうございます。' }));
-  app.appendChild(box);
-  bar([btn('閉じる', 'main', function () { if (liff.isInClient()) liff.closeWindow(); else window.close(); }), btn('ホームに戻る', 'sub2', showHome)]);
+  showDone({ ok: true, title: '受付が完了しました', label: 'ショップ受付',
+    lines: ['合計 ' + r.total + '名で受け付けました。', 'ご利用ありがとうございます。'],
+    buttons: [btn('受付のホームへ', 'rv-main', showHome), btn('閉じる', 'rv-ghost', closeWin)] });
 }
 
 // ---------------------------------------------------------------------------
@@ -1152,12 +1195,12 @@ function fmtDate(s) {
 var RV_IMG = { 'ガイド': 'rv-guide.jpg', 'セルフ': 'rv-self.jpg', 'ショップ': 'rv-shop.jpg' };
 var RV_ARROW = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c4580a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
-function rvHead(title, big) {
+function rvHead(title, big, en) {
   document.documentElement.classList.add('rv');
   app.appendChild(el('img', { class: 'rv-logo', src: 'logo.png', alt: 'MARINE SPOT PARTNER' }));
   app.appendChild(el('div', { class: 'rv-bar' }));
   var t = el('div', { class: 'rv-title' }, [el('h1', { class: big === false ? 's' : '', text: title })]);
-  if (big !== false) t.appendChild(el('span', { text: 'RESERVATION' }));
+  if (big !== false) t.appendChild(el('span', { text: en || 'RESERVATION' }));
   app.appendChild(t);
 }
 
@@ -1201,7 +1244,7 @@ function showReserveHome() {
     sec.appendChild(el('p', { class: 'note', style: 'margin-top:12px;font-weight:700;color:#122e4d', text: 'キャンセルはお電話でご連絡ください' }));
   }
   app.appendChild(sec);
-  bar([btn('受付のホームへ', 'rv-ghost', function () { document.documentElement.classList.remove('rv'); showHome(); })]);
+  bar([btn('受付のホームへ', 'rv-ghost', showHome)]);
 }
 
 function showReserveForm(kind) {
@@ -1340,7 +1383,7 @@ function showReserveDone(kind, dates, count, detail) {
     if (i < steps.length - 1) box.appendChild(el('div', { class: 'rv-conn' }));
   });
   app.appendChild(box);
-  bar([btn('予約の画面に戻る', 'rv-main', startReserve), btn('受付のホームへ', 'rv-ghost', function () { document.documentElement.classList.remove('rv'); showHome(); })]);
+  bar([btn('予約の画面に戻る', 'rv-main', startReserve), btn('受付のホームへ', 'rv-ghost', showHome)]);
 }
 
 function main() {
