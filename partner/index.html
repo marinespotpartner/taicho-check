@@ -589,14 +589,15 @@ function showShopLink() {
   var card = el('div', { class: 'card' });
   var name = field(card, 'お名前', el('input', { type: 'text', autocomplete: 'name' }));
   var shop = field(card, 'ショップ名', el('input', { type: 'text' }));
-  var phone = field(card, '電話番号', el('input', { type: 'tel', autocomplete: 'tel', placeholder: '09012345678' }));
+  var phone = field(card, 'ショップの電話番号 または 代表者の携帯番号', el('input', { type: 'tel', placeholder: '例: 09012345678' }));
+  card.appendChild(el('p', { class: 'note', text: 'ショップに登録している番号を、どちらか1つ入れてください。' }));
   app.appendChild(card);
   var err = el('p', { class: 'err' });
   app.appendChild(err);
   var send = btn('送信する', 'main', function () {
     var n = name.value.trim(), sn = shop.value.trim(), ph = normPhone(phone.value);
     if (!n || !sn || !ph) { err.textContent = '入力が足りない項目があります。'; return; }
-    if (!okPhone(ph)) { err.textContent = '電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
+    if (!okPhone(ph)) { err.textContent = 'ショップの電話番号か代表者の携帯番号を、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
     err.textContent = '';
     send.disabled = true; send.textContent = '送信中…';
     api('shopLink', { name: n, shopName: sn, phone: ph }).then(function (r) {
