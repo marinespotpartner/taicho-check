@@ -1210,25 +1210,23 @@ function showReserveHome() {
   var R = RV.info;
   rvHead('予約');
   app.appendChild(el('p', { class: 'rv-sub', text: 'ご希望の予約を選んでください' }));
-  function item(no, kind, title, desc, fn) {
-    var photo = el('div', { class: 'rv-photo' }, [
-      el('img', { src: RV_IMG[kind], alt: '' }),
-      el('div', { class: 'shade' }),
-      el('div', { class: 'no', text: no }),
-      el('div', { class: 'tx' }, [el('b', { text: title }), el('i', { text: desc })])
+  var list = el('div', { class: 'rv-list' });
+  function item(no, title, desc, fn) {
+    var row = el('button', { class: 'rv-row', type: 'button' }, [
+      el('span', { class: 'n', text: no }),
+      el('span', { class: 'x' }, [el('b', { text: title }), el('i', { text: desc })])
     ]);
-    photo.addEventListener('click', fn);
-    var go = el('button', { class: 'rv-go', type: 'button' }, [el('span', { text: '予約する' })]);
-    go.insertAdjacentHTML('beforeend', RV_ARROW);
-    go.addEventListener('click', fn);
-    app.appendChild(el('div', { class: 'rv-card' }, [photo, go]));
+    row.insertAdjacentHTML('beforeend', RV_ARROW.replace('width="18" height="18"', 'width="22" height="22"'));
+    row.addEventListener('click', fn);
+    list.appendChild(row);
   }
-  item('01', 'ガイド', 'ガイドの予約', 'ガイドツアーに申し込む', function () { showReserveForm('ガイド'); });
-  item('02', 'セルフ', 'セルフの予約', '来店する日をお知らせ', function () { showReserveForm('セルフ'); });
-  item('03', 'ショップ', 'ショップの予約', 'ショップ（団体）のスタッフ向け', function () {
+  item('01', 'ガイドの予約', 'ガイドツアーに申し込む', function () { showReserveForm('ガイド'); });
+  item('02', 'セルフの予約', '来店する日をお知らせ', function () { showReserveForm('セルフ'); });
+  item('03', 'ショップの予約', 'ショップ（団体）のスタッフ向け', function () {
     if (!R.shop) { showMessage('ショップとの紐づけがまだです。先に「ショップ受付」から紐づけをお願いします。', true); bar([btn('戻る', 'rv-ghost', showReserveHome)]); return; }
     showReserveForm('ショップ');
   });
+  app.appendChild(list);
 
   var sec = el('div', { class: 'rv-sec' }, [el('div', { class: 'en', text: 'YOUR RESERVATIONS' }), el('h2', { text: '申し込み済みの予約' })]);
   if (!R.list.length) {
