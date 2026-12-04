@@ -905,7 +905,7 @@ function showShopRegistered(r) {
 
 function showShopForm(info) {
   clear();
-  var D = { date: info.today || todayStr(), dives: [{ night: '無', kind: 'ファン' }], staffCount: '1', guestCount: '0', expected: '', guests: [] };
+  var D = { date: info.today || todayStr(), dives: [{ night: '無', kind: 'ファン' }], staffCount: '1', guestCount: '0', expected: '', guests: [], liability: '' };
   app.appendChild(el('h1', { text: 'ショップ受付' }));
   app.appendChild(el('p', { class: 'sub', text: '本日のご利用内容を入れてください。' }));
 
@@ -917,6 +917,12 @@ function showShopForm(info) {
   var date = field(c1, '日付', el('input', { type: 'date', value: D.date }));
   date.addEventListener('input', function () { D.date = date.value; });
   app.appendChild(c1);
+
+  // 受付スタッフ（ご自身）の賠償責任保険：毎回確認する
+  var cL = el('div', { class: 'card' });
+  var liab = field(cL, '受付スタッフご自身の賠償責任保険は、今も有効ですか？', select(['あり', 'なし']));
+  liab.addEventListener('change', function () { D.liability = liab.value; });
+  app.appendChild(cL);
 
   // ダイブ内容（ナイト有無 と 内容 を1つ選ぶ）
   app.appendChild(el('h2', { text: 'ダイブ内容' }));
@@ -1007,6 +1013,7 @@ function showShopForm(info) {
   var send = btn('送信する', 'main', function () {
     var staffC = parseInt(D.staffCount, 10), guestC = parseInt(D.guestCount, 10), exp = parseInt(D.expected, 10);
     if (!D.date) { err.textContent = '日付を入れてください。'; return; }
+    if (!D.liability) { err.textContent = '賠償責任保険の有無を選んでください。'; return; }
     if (!(staffC >= 1)) { err.textContent = 'スタッフ人数を入れてください（1名以上）。'; return; }
     if (!(guestC >= 0)) { err.textContent = 'ゲスト人数を入れてください（いない場合は0）。'; return; }
     if (!(exp >= 0) || D.expected === '') { err.textContent = '合計タンク本数(予定)を入れてください。'; return; }
@@ -1015,7 +1022,7 @@ function showShopForm(info) {
     err.textContent = '';
     send.disabled = true; send.textContent = '送信中…';
     api('shopSubmit', {
-      date: D.date, dives: D.dives, staffCount: staffC, guestCount: guestC, expected: exp,
+      date: D.date, dives: D.dives, staffCount: staffC, guestCount: guestC, expected: exp, liability: D.liability,
       guests: named.map(function (g) { return { name: g.name.trim(), sex: g.sex, age: g.age, birth: g.birth, rank: g.rank, dives: g.dives, ec: g.ec.trim() }; })
     }).then(function (r) {
       if (!r.ok) { err.textContent = errText(r.error); send.disabled = false; send.textContent = '送信する'; return; }
