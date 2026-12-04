@@ -345,7 +345,7 @@ function showProfile() {
   var p = S.profile || {};
   var G = S.flow === 'guide';
   app.appendChild(el('h1', { text: S.mode === 'first' ? '初回登録' : '情報の入れ直し' }));
-  app.appendChild(el('p', { class: 'sub', text: G ? 'ガイド申込書の内容です。すべて入力してください。' : 'セルフダイビング潜水同意書の内容です。すべて入力してください。' }));
+  app.appendChild(el('p', { class: 'sub', text: S.flow === 'shop' ? 'ショップ受付の前に、ご自身の情報を登録してください。すべて入力してください。' : (G ? 'ガイド申込書の内容です。すべて入力してください。' : 'セルフダイビング潜水同意書の内容です。すべて入力してください。') }));
 
   if (S.mode === 'first') app.appendChild(el('div', { class: 'rv-note', text: '初回のみの登録です。次回以降省略されます。' }));
   var c1 = el('div', { class: 'card' });
@@ -417,6 +417,18 @@ function showProfile() {
     if (!okPhone(v.ecPhone)) { err.textContent = '緊急連絡先の電話番号は、10〜11桁の数字で入れてください。'; return; }
     if (!S.photo) { err.textContent = 'ライセンスカードの写真を入れてください。'; return; }
     S.profile = v;
+    if (S.flow === 'shop') {
+      next.disabled = true; next.textContent = '登録中…';
+      api('profileSave', { profile: v, photo: S.photo }).then(function (r) {
+        if (!r.ok) { err.textContent = errText(r.error); next.disabled = false; next.textContent = '次へ'; return; }
+        S.init.registered = true; S.init.profile = v; S.mode = 'return';
+        showShopForm(S.shopInfo);
+      }).catch(function () {
+        err.textContent = '通信に失敗しました。もう一度お試しください。';
+        next.disabled = false; next.textContent = '次へ';
+      });
+      return;
+    }
     if (S.mode === 'first' && !G) showTerms(); else nextAfterProfileAndTerms();
   });
   bar([next]);
@@ -737,7 +749,11 @@ function startShop() {
   showMessage('確認しています…', false);
   api('shopInit').then(function (r) {
     if (!r.ok) { showMessage(errText(r.error), true); return; }
-    if (r.state === 'linked') showShopForm(r);
+    if (r.state === 'linked') {
+      // ショップの紐づけが済んでも、お客様情報（セルフ受付と同じ）が未登録なら、先に1回だけ登録してもらう
+      if (!S.init.registered) { S.flow = 'shop'; S.mode = 'first'; S.shopInfo = r; showProfile(); }
+      else showShopForm(r);
+    }
     else if (r.state === 'pending') showShopPending();
     else showShopChoose();
   }).catch(function () { showMessage('通信に失敗しました。もう一度お試しください。', true); });
