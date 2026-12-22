@@ -739,178 +739,30 @@ function showResult(r) {
 
 // ---------------------------------------------------------------------------
 // ショップ受付
-//   スタッフが紐づけ済み : ショップの情報が自動で入る → 日付・ダイブ内容・人数 → 送信
-//   未紐づけ            : 紐づけの依頼を送る（運営が代理でショップIDを入れる）
+//   紐づけ・ショップ登録は無し : 初回だけスタッフ自身の情報を登録 → ショップ名・スタッフ名・日付・ダイブ内容・人数 → 送信
 // ---------------------------------------------------------------------------
 
 var KINDS = ['ファン', '体験', '講習', 'スキン'];
 
 function startShop() {
-  showMessage('確認しています…', false);
-  api('shopInit').then(function (r) {
-    if (!r.ok) { showMessage(errText(r.error), true); return; }
-    if (r.state === 'linked') {
-      // ショップの紐づけが済んでも、お客様情報（セルフ受付と同じ）が未登録なら、先に1回だけ登録してもらう
-      if (!S.init.registered) { S.flow = 'shop'; S.mode = 'first'; S.shopInfo = r; showProfile(); }
-      else showShopForm(r);
-    }
-    else if (r.state === 'pending') showShopPending();
-    else showShopChoose();
-  }).catch(function () { showMessage('通信に失敗しました。もう一度お試しください。', true); });
-}
-
-function showShopChoose() {
-  clear();
-  app.appendChild(el('h1', { text: 'ショップ受付' }));
-  app.appendChild(el('p', { class: 'sub', text: 'はじめてご利用の方は、あてはまるほうを選んでください' }));
-  function item(title, desc, fn) {
-    var t = el('div', { class: 't' }, [el('span', { text: title }), el('span', { class: 'go', text: '›' })]);
-    var b = el('button', { class: 'home-btn', type: 'button' }, [t, el('div', { class: 'd', text: desc })]);
-    b.addEventListener('click', fn);
-    app.appendChild(b);
-  }
-  item('パートナーが初めてのスタッフさま', 'ショップはすでに登録済みの方', showShopLink);
-  item('ショップさまの新規登録はこちら', 'ショップがまだ登録されていない方', showShopRegister);
-  bar([btn('戻る', 'sub2', showHome)]);
-}
-
-function showShopPending() {
-  clear();
-  app.appendChild(el('h1', { text: 'ショップ受付' }));
-  var box = el('div', { class: 'card result' });
-  box.appendChild(el('div', { class: 'big', text: '確認中です' }));
-  box.appendChild(el('p', { text: 'ショップとの紐づけを確認しています。' }));
-  box.appendChild(el('p', { text: '終わりましたら、そのままご利用いただけます。スタッフにお声がけください。' }));
-  app.appendChild(box);
-  bar([btn('ホームに戻る', 'sub2', showHome)]);
-}
-
-function showShopLink() {
-  clear();
-  app.appendChild(el('h1', { text: 'ショップ受付' }));
-  app.appendChild(el('h2', { text: 'パートナーが初めてのスタッフさま' }));
-  app.appendChild(el('p', { class: 'sub', text: 'ショップとの紐づけが必要です。下の内容を送ってください。確認が済むと、ご利用いただけます。' }));
-  var card = el('div', { class: 'card' });
-  var name = field(card, 'お名前', el('input', { type: 'text', autocomplete: 'name' }));
-  var shop = field(card, 'ショップ名', el('input', { type: 'text' }));
-  var phone = field(card, 'ショップの電話番号 または 代表者の携帯番号', el('input', { type: 'tel', placeholder: '例: 09012345678' }));
-  card.appendChild(el('p', { class: 'note', text: 'ショップに登録している番号を、どちらか1つ入れてください。' }));
-  app.appendChild(card);
-  var err = el('p', { class: 'err' });
-  app.appendChild(err);
-  var send = btn('送信する', 'main', function () {
-    var n = name.value.trim(), sn = shop.value.trim(), ph = normPhone(phone.value);
-    if (!n || !sn || !ph) { err.textContent = '入力が足りない項目があります。'; return; }
-    if (!okPhone(ph)) { err.textContent = 'ショップの電話番号か代表者の携帯番号を、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
-    err.textContent = '';
-    send.disabled = true; send.textContent = '送信中…';
-    api('shopLink', { name: n, shopName: sn, phone: ph }).then(function (r) {
-      if (!r.ok) { err.textContent = errText(r.error); send.disabled = false; send.textContent = '送信する'; return; }
-      showShopPending();
-    }).catch(function () {
-      err.textContent = '通信に失敗しました。もう一度お試しください。';
-      send.disabled = false; send.textContent = '送信する';
-    });
-  });
-  bar([send, btn('戻る', 'sub2', showShopChoose)]);
-}
-
-// ショップの新規登録（登録した人は、そのショップのスタッフとして、すぐ受付ができる）
-function showShopRegister() {
-  clear();
-  app.appendChild(el('h1', { text: 'ショップの新規登録' }));
-  app.appendChild(el('p', { class: 'sub', text: 'ショップの情報を入力してください。登録が終わると、すぐ受付ができます。' }));
-  var f = {};
-
-  var c1 = el('div', { class: 'card' });
-  c1.appendChild(el('h2', { text: 'ショップ' }));
-  f.kana = field(c1, 'ショップ名（ふりがな）', el('input', { type: 'text' }));
-  f.name = field(c1, 'ショップ名', el('input', { type: 'text' }));
-  f.hasStore = field(c1, '店舗の有無', select(['あり', 'なし']));
-  f.zip = field(c1, '店舗の郵便番号（店舗ありの方）', el('input', { type: 'tel', autocomplete: 'postal-code', placeholder: '4100000' }));
-  f.address = field(c1, '店舗の住所（店舗ありの方）', el('input', { type: 'text' }));
-  f.tel = field(c1, '店舗の電話番号', el('input', { type: 'tel', placeholder: '0559451234' }));
-  f.injury = field(c1, '傷害保険の有無', select(['あり', 'なし']));
-  app.appendChild(c1);
-
-  var c2 = el('div', { class: 'card' });
-  c2.appendChild(el('h2', { text: '代表者' }));
-  f.repKana = field(c2, '氏名（ふりがな）', el('input', { type: 'text' }));
-  f.repName = field(c2, '氏名', el('input', { type: 'text' }));
-  f.org = field(c2, '指導団体', select(ORGS));
-  f.license = field(c2, 'ライセンス', el('input', { type: 'text', placeholder: '例: OWSI / Divemaster' }));
-  f.proNo = field(c2, 'プロ番号', el('input', { type: 'text' }));
-  f.repMobile = field(c2, '携帯番号', el('input', { type: 'tel', placeholder: '09012345678' }));
-  f.liability = field(c2, '賠償責任保険の有無', select(['あり', 'なし']));
-  c2.appendChild(el('p', { class: 'note', text: '電話番号は、店舗の電話番号か代表者の携帯番号の、どちらか1つは必ず入れてください。' }));
-  app.appendChild(c2);
-
-  var c3 = el('div', { class: 'card' });
-  c3.appendChild(el('h2', { text: '受付をする方' }));
-  var isRep = el('input', { type: 'checkbox' });
-  isRep.checked = true;
-  c3.appendChild(el('label', { class: 'check' }, [isRep, el('span', { text: '受付をするのは、代表者本人です' })]));
-  var staffWrap = el('div', {});
-  var staffName = field(staffWrap, '受付をする方のお名前', el('input', { type: 'text', autocomplete: 'name' }));
-  staffWrap.style.display = 'none';
-  c3.appendChild(staffWrap);
-  isRep.addEventListener('change', function () { staffWrap.style.display = isRep.checked ? 'none' : 'block'; });
-  app.appendChild(c3);
-
-  var err = el('p', { class: 'err' });
-  app.appendChild(err);
-  var send = btn('登録する', 'main', function () {
-    err.textContent = '';
-    var v = {};
-    Object.keys(f).forEach(function (k) { v[k] = f[k].value.trim(); });
-    v.tel = normPhone(v.tel); v.repMobile = normPhone(v.repMobile);
-    var need = ['kana', 'name', 'hasStore', 'injury', 'repKana', 'repName', 'org', 'license', 'proNo', 'liability'];
-    for (var i = 0; i < need.length; i++) {
-      if (!v[need[i]]) { err.textContent = '入力が足りない項目があります。'; return; }
-    }
-    if (v.hasStore === 'あり' && (!v.zip || !v.address)) { err.textContent = '店舗ありの場合は、郵便番号と住所を入れてください。'; return; }
-    if (!v.tel && !v.repMobile) { err.textContent = '店舗の電話番号か、代表者の携帯番号を、どちらか1つ入れてください。'; return; }
-    if ((v.tel && !okPhone(v.tel)) || (v.repMobile && !okPhone(v.repMobile))) { err.textContent = '電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
-    v.isRep = isRep.checked;
-    v.staffName = staffName.value.trim();
-    if (!v.isRep && !v.staffName) { err.textContent = '受付をする方のお名前を入れてください。'; return; }
-    send.disabled = true; send.textContent = '登録中…';
-    api('shopRegister', { shop: v }).then(function (r) {
-      if (!r.ok) {
-        err.textContent = errText(r.error);
-        send.disabled = false; send.textContent = '登録する';
-        if (r.error === 'already_linked') setTimeout(startShop, 1500);
-        return;
-      }
-      showShopRegistered(r);
-    }).catch(function () {
-      err.textContent = '通信に失敗しました。もう一度お試しください。';
-      send.disabled = false; send.textContent = '登録する';
-    });
-  });
-  bar([send, btn('戻る', 'sub2', showShopChoose)]);
-}
-
-function showShopRegistered(r) {
-  clear();
-  app.appendChild(el('h1', { text: 'ショップの新規登録' }));
-  var box = el('div', { class: 'card result ok' });
-  box.appendChild(el('div', { class: 'big', text: '登録が完了しました' }));
-  box.appendChild(el('p', { text: r.shopName + ' を登録しました。' }));
-  box.appendChild(el('p', { text: 'このまま、ショップ受付に進めます。' }));
-  app.appendChild(box);
-  bar([btn('受付に進む', 'main', startShop)]);
+  // ショップとの紐づけ・ショップ登録は無し。スタッフ自身の情報（セルフと同じ）を初回だけ登録して、毎回ショップ名などを入力する
+  var info = { today: todayStr() };
+  if (!S.init.registered) { S.flow = 'shop'; S.mode = 'first'; S.shopInfo = info; showProfile(); }
+  else showShopForm(info);
 }
 
 
 function showShopForm(info) {
   clear();
-  var D = { date: info.today || todayStr(), dives: [{ night: '無', kind: 'ファン' }], staffCount: '1', guestCount: '0', expected: '', guests: [], liability: '' };
+  var D = { date: info.today || todayStr(), dives: [{ night: '無', kind: 'ファン' }], staffCount: '1', guestCount: '0', expected: '', guests: [], liability: '', shopName: '', staffName: ownName() };
   app.appendChild(el('h1', { text: 'ショップ受付' }));
   app.appendChild(el('p', { class: 'sub', text: '本日のご利用内容を入れてください。' }));
 
   var top = el('div', { class: 'card' });
-  kv(top, [['ショップ名', info.shop.name], ['スタッフ', info.staffName]]);
+  var sn = field(top, 'ショップ名', el('input', { type: 'text' }));
+  sn.addEventListener('input', function () { D.shopName = sn.value; });
+  var stn = field(top, '受付スタッフのお名前', el('input', { type: 'text', value: D.staffName, autocomplete: 'name' }));
+  stn.addEventListener('input', function () { D.staffName = stn.value; });
   app.appendChild(top);
 
   var c1 = el('div', { class: 'card' });
@@ -1013,6 +865,8 @@ function showShopForm(info) {
   var send = btn('送信する', 'main', function () {
     var staffC = parseInt(D.staffCount, 10), guestC = parseInt(D.guestCount, 10), exp = parseInt(D.expected, 10);
     if (!D.date) { err.textContent = '日付を入れてください。'; return; }
+    if (!D.shopName.trim()) { err.textContent = 'ショップ名を入れてください。'; return; }
+    if (!D.staffName.trim()) { err.textContent = '受付スタッフのお名前を入れてください。'; return; }
     if (!D.liability) { err.textContent = '賠償責任保険の有無を選んでください。'; return; }
     if (!(staffC >= 1)) { err.textContent = 'スタッフ人数を入れてください（1名以上）。'; return; }
     if (!(guestC >= 0)) { err.textContent = 'ゲスト人数を入れてください（いない場合は0）。'; return; }
@@ -1022,7 +876,7 @@ function showShopForm(info) {
     err.textContent = '';
     send.disabled = true; send.textContent = '送信中…';
     api('shopSubmit', {
-      date: D.date, dives: D.dives, staffCount: staffC, guestCount: guestC, expected: exp, liability: D.liability,
+      shopName: D.shopName.trim(), staffName: D.staffName.trim(), date: D.date, dives: D.dives, staffCount: staffC, guestCount: guestC, expected: exp, liability: D.liability,
       guests: named.map(function (g) { return { name: g.name.trim(), sex: g.sex, age: g.age, birth: g.birth, rank: g.rank, dives: g.dives, ec: g.ec.trim() }; })
     }).then(function (r) {
       if (!r.ok) { err.textContent = errText(r.error); send.disabled = false; send.textContent = '送信する'; return; }
