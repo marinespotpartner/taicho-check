@@ -1295,7 +1295,7 @@ function showReserveForm(kind) {
       : kind === 'セルフ' ? ('予定 ' + parseInt(D.times, 10) + '本')
       : ('スタッフ' + parseInt(D.staffN, 10) + '名／ゲスト' + parseInt(D.guestN, 10) + '名／ナイト' + D.night + '／エンリッチ' + (D.enr === '有' ? '有（' + parseInt(D.enrN, 10) + '本）' : '無') + '／タンク総本数 ' + parseInt(D.times, 10) + '本');
     send.disabled = true; send.textContent = '送信中…';
-    api('reserveSubmit', { kind: kind, dates: dates, count: '', detail: detail, note: (GD ? ('ライセンス：' + D.lic.trim() + '\n経験本数：' + parseInt(D.exp, 10) + '本\nレンタル器材：' + (D.rent === 'あり' ? 'あり（' + D.gear.trim() + '）' : 'なし') + '\n送迎：' + D.pick + (D.note.trim() ? '\nメッセージ：' + D.note.trim() : '')) : D.note), name: D.name.trim(), shopName: D.shopName.trim(), phone: phone, email: D.email.trim() })
+    api('reserveSubmit', { kind: kind, dates: dates, count: '', detail: detail, note: (GD ? ('ライセンス：' + D.lic.trim() + '\n経験本数：' + parseInt(D.exp, 10) + '本\nレンタル器材：' + (D.rent === 'あり' ? 'あり（' + D.gear.trim() + '）' : 'なし') + (D.note.trim() ? '\nメッセージ：' + D.note.trim() : '')) : D.note), name: D.name.trim(), shopName: D.shopName.trim(), phone: phone, email: D.email.trim(), pick: GD ? D.pick : '' })
       .then(function (r) {
         if (!r.ok) { send.disabled = false; send.textContent = 'この内容で予約する'; err.textContent = errText(r.error); return; }
         showReserveDone(kind, r.dates, '', detail);
