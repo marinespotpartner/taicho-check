@@ -344,10 +344,10 @@ function showProfile() {
   clear();
   var p = S.profile || {};
   var G = S.flow === 'guide';
-  app.appendChild(el('h1', { text: S.mode === 'first' ? '初回登録' : '情報の入れ直し' }));
-  app.appendChild(el('p', { class: 'sub', text: S.flow === 'shop' ? 'ショップ受付の前に、ご自身の情報を登録してください。すべて入力してください。' : (G ? 'ガイド申込書の内容です。すべて入力してください。' : 'セルフダイビング潜水同意書の内容です。すべて入力してください。') }));
+  app.appendChild(el('h1', { text: S.flow === 'register' ? '事前情報登録' : (S.mode === 'first' ? '初回登録' : '情報の入れ直し') }));
+  app.appendChild(el('p', { class: 'sub', text: S.flow === 'register' ? 'ご来店の前に、ご自身の情報を登録してください。すべて入力してください。' : S.flow === 'shop' ? 'ショップ受付の前に、ご自身の情報を登録してください。すべて入力してください。' : (G ? 'ガイド申込書の内容です。すべて入力してください。' : 'セルフダイビング潜水同意書の内容です。すべて入力してください。') }));
 
-  if (S.mode === 'first') app.appendChild(el('div', { class: 'rv-note', text: '初回のみの登録です。次回以降省略されます。' }));
+  if (S.mode === 'first') app.appendChild(el('div', { class: 'rv-note', text: S.flow === 'register' ? '登録は初回のみです。当日の受付では、この情報を使えます。' : '初回のみの登録です。次回以降省略されます。' }));
   var c1 = el('div', { class: 'card' });
   var f = {};
   f.name = field(c1, '氏名', el('input', { type: 'text', autocomplete: 'name', value: p.name || '' }));
@@ -395,7 +395,7 @@ function showProfile() {
   var err = el('p', { class: 'err' });
   app.appendChild(err);
 
-  var next = btn('次へ', 'main', function () {
+  var next = btn(S.flow === 'register' ? '登録する' : '次へ', 'main', function () {
     var v = {};
     Object.keys(f).forEach(function (k) { v[k] = f[k].value.trim(); });
     if (G) v.oseDives = (S.init.profile && S.init.profile.oseDives) || '';
@@ -417,15 +417,16 @@ function showProfile() {
     if (!okPhone(v.ecPhone)) { err.textContent = '緊急連絡先の電話番号は、10〜11桁の数字で入れてください。'; return; }
     if (!S.photo) { err.textContent = 'ライセンスカードの写真を入れてください。'; return; }
     S.profile = v;
-    if (S.flow === 'shop') {
+    if (S.flow === 'shop' || S.flow === 'register') {
       next.disabled = true; next.textContent = '登録中…';
       api('profileSave', { profile: v, photo: S.photo }).then(function (r) {
-        if (!r.ok) { err.textContent = errText(r.error); next.disabled = false; next.textContent = '次へ'; return; }
+        if (!r.ok) { err.textContent = errText(r.error); next.disabled = false; next.textContent = S.flow === 'register' ? '登録する' : '次へ'; return; }
         S.init.registered = true; S.init.profile = v; S.mode = 'return';
+        if (S.flow === 'register') { showRegisterDone(); return; }
         showShopForm(S.shopInfo);
       }).catch(function () {
         err.textContent = '通信に失敗しました。もう一度お試しください。';
-        next.disabled = false; next.textContent = '次へ';
+        next.disabled = false; next.textContent = S.flow === 'register' ? '登録する' : '次へ';
       });
       return;
     }
@@ -1055,6 +1056,33 @@ function wantsReserve() {
   return false;
 }
 
+function wantsPage(name) {
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get('page') === name) return true;
+    var st = q.get('liff.state') || '';
+    if (st) { st = decodeURIComponent(st); if (st.indexOf('page=' + name) >= 0) return true; }
+    if (location.hash.indexOf('page=' + name) >= 0) return true;
+  } catch (e) {}
+  return false;
+}
+
+// 事前情報登録：お客様情報（ライセンス写真つき）だけを先に登録する。同意書などは当日の受付で行う
+function startRegister() {
+  S.flow = 'register';
+  S.mode = S.init.registered ? 'return' : 'first';
+  S.profile = S.init.profile || {};
+  showProfile();
+}
+
+function showRegisterDone() {
+  showDone({
+    ok: true, title: '登録できました', label: '事前情報登録',
+    lines: [ownName() + ' 様', '当日は、受付を選んで進めてください。', '同意書や体調チェックは、当日の受付で行います。'],
+    buttons: [btn('閉じる', 'rv-main', closeWin)]
+  });
+}
+
 function startReserve() {
   showMessage('読み込んでいます…', false);
   api('reserveInit').then(function (r) {
@@ -1352,7 +1380,7 @@ function main() {
       if (!r.ok) { showMessage(errText(r.error), true); return; }
       S.init = r;
       S.mode = r.registered ? 'return' : 'first';
-      if (wantsReserve()) startReserve(); else showHome();
+      if (wantsPage('register')) startRegister(); else if (wantsReserve()) startReserve(); else showHome();
     });
   }).catch(function () {
     showMessage('開けませんでした。LINEからもう一度開いてください。', true);
