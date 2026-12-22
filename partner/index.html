@@ -772,7 +772,7 @@ function showShopForm(info) {
 
   // 受付スタッフ（ご自身）の賠償責任保険：毎回確認する
   var cL = el('div', { class: 'card' });
-  var liab = field(cL, '受付スタッフご自身の賠償責任保険は、今も有効ですか？', select(['あり', 'なし']));
+  var liab = field(cL, '受付スタッフご自身の賠償責任保険は、今も有効ですか？', select(['はい', 'いいえ']));
   liab.addEventListener('change', function () { D.liability = liab.value; });
   app.appendChild(cL);
 
