@@ -489,7 +489,7 @@ function kv(card, rows) {
 function showUsePrev() {
   clear();
   var p = S.init.profile;
-  app.appendChild(el('h1', { text: '前のデータを使用しますか？' }));
+  app.appendChild(el('h1', { text: '以前のデータから変更はありますか？' }));
   var card = el('div', { class: 'card' });
   kv(card, [
     ['氏名', p.name], ['ふりがな', p.kana], ['生年月日', p.birth], ['電話番号', p.phone],
@@ -498,10 +498,10 @@ function showUsePrev() {
     ['前回のダイビング', p.lastDive], ['緊急連絡先', p.ecName + '（' + p.ecRel + '）' + p.ecPhone]
   ]);
   app.appendChild(card);
-  app.appendChild(el('p', { class: 'note', text: '「いいえ」を選ぶと、情報を入れ直します。' }));
+  app.appendChild(el('p', { class: 'note', text: '「はい（変更する）」を選ぶと、情報を入れ直します。' }));
   bar([
-    btn('はい', 'main', showQuote),
-    btn('いいえ（入れ直す）', 'sub2', function () {
+    btn('いいえ', 'main', showQuote),
+    btn('はい（変更する）', 'sub2', function () {
       S.useExisting = false; S.quoteConsent = false; S.photo = null;
       S.profile = Object.assign({}, S.init.profile);
       showProfile();
