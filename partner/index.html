@@ -1259,7 +1259,7 @@ function showReserveHome() {
       var ok = x.state === '確定';
       sec.appendChild(el('div', { class: 'rv-item' }, [
         el('div', { class: 'h' }, [el('span', { text: x.kind + (x.shopName ? '（' + x.shopName + '）' : '') }), el('span', { class: 'st' + (ok ? ' ok' : ''), text: ok ? '確定' : '確認中' })]),
-        el('div', { class: 'd', text: x.dates.map(fmtDate).join('、') + '\n' + x.count + '名' + (x.detail ? '／' + x.detail : '') })
+        el('div', { class: 'd', text: x.dates.map(fmtDate).join('、') + '\n' + (x.count ? x.count + '名' + (x.detail ? '／' : '') : '') + (x.detail || '') })
       ]));
     });
     Array.prototype.forEach.call(sec.querySelectorAll('.d'), function (d) { d.style.whiteSpace = 'pre-line'; });
@@ -1273,7 +1273,8 @@ function showReserveForm(kind) {
   clear();
   var R = RV.info;
   var prof = R.profile || {};
-  var D = { dates: [R.today], count: '1', detail: '', note: '', name: kind === 'ショップ' ? (R.staffName || '') : (prof.name || ''), phone: kind === 'ショップ' ? '' : (prof.phone || ''), email: '', times: '1', night: '無', kind: 'ファン' };
+  var D = { dates: [R.today], count: '1', detail: '', note: '', name: kind === 'ショップ' ? (R.staffName || '') : (prof.name || ''), phone: kind === 'ショップ' ? '' : (prof.phone || ''), email: '', times: (kind === 'ガイド' ? '3' : '1'), night: '無', kind: 'ファン', lic: '', exp: '', rent: '', gear: '' };
+  var GD = kind === 'ガイド';
   rvHead(kind + 'の予約', false);
   if (kind === 'ショップ') {
     var top = el('div', { class: 'card' });
@@ -1309,13 +1310,11 @@ function showReserveForm(kind) {
 
   var c2 = el('div', { class: 'card' });
   var row = el('div', { class: 'row2' });
-  var a = el('div'), b = el('div');
-  var cnt = field(a, kind === 'ショップ' ? '人数（スタッフ＋ゲスト）' : '人数', el('input', { type: 'number', inputmode: 'numeric', min: '1', value: D.count }));
-  cnt.addEventListener('input', function () { D.count = cnt.value; });
+  var b = el('div');
   var times = field(b, kind === 'ガイド' ? '希望本数（本）' : (kind === 'セルフ' ? '予定本数（本）' : 'タンク本数(予定)（本）'), el('input', { type: 'number', inputmode: 'numeric', min: '1', value: D.times }));
   times.addEventListener('input', function () { D.times = times.value; });
-  row.appendChild(a); row.appendChild(b);
-  c2.appendChild(row);
+  c2.appendChild(b);
+  if (kind !== 'ショップ') c2.appendChild(el('p', { class: 'rv-note', style: 'margin-top:12px', text: '※複数名でご予約希望の場合は、それぞれに申し込みをお願いします。' }));
   if (kind === 'ショップ') {
     var r2 = el('div', { class: 'row2' });
     var x = el('div'), y = el('div');
@@ -1331,15 +1330,39 @@ function showReserveForm(kind) {
   app.appendChild(c2);
 
   var c3 = el('div', { class: 'card' });
+  if (GD) c3.appendChild(el('div', { style: 'font-size:18px;font-weight:900;color:#122e4d;margin-bottom:6px', text: 'お客様情報' }));
   if (kind !== 'ショップ') {
-    var nm = field(c3, 'お名前', el('input', { type: 'text', value: D.name }));
+    var nm = field(c3, GD ? 'お名前［必須］' : 'お名前', el('input', { type: 'text', value: D.name }));
     nm.addEventListener('input', function () { D.name = nm.value; });
+  }
+  if (GD) {
+    var lic = field(c3, 'ライセンスの種類［必須］', el('input', { type: 'text', placeholder: '例）SSI AOW', value: D.lic }));
+    lic.addEventListener('input', function () { D.lic = lic.value; });
+    var ex = field(c3, '経験本数（本）［必須］', el('input', { type: 'number', inputmode: 'numeric', min: '0', placeholder: '例）100', value: D.exp }));
+    ex.addEventListener('input', function () { D.exp = ex.value; });
+    c3.appendChild(el('label', { text: 'レンタル器材の有無［必須］' }));
+    var rbox = el('div', { class: 'opts' });
+    var rbtns = ['あり', 'なし'].map(function (v) {
+      var bt = el('button', { type: 'button', class: 'opt', text: v });
+      bt.addEventListener('click', function () {
+        D.rent = v;
+        rbtns.forEach(function (x) { x.classList.toggle('sel', x === bt); });
+      });
+      rbox.appendChild(bt);
+      return bt;
+    });
+    c3.appendChild(rbox);
+    var gear = el('textarea', { rows: '2', placeholder: '※ありの場合はレンタル器材を記入してください', style: 'margin-top:8px' });
+    gear.addEventListener('input', function () { D.gear = gear.value; });
+    c3.appendChild(gear);
   }
   var ph = field(c3, 'ご連絡先の電話番号', el('input', { type: 'tel', inputmode: 'tel', value: D.phone, placeholder: '例: 09012345678' }));
   ph.addEventListener('input', function () { D.phone = ph.value; });
   var em = field(c3, 'メールアドレス（任意）', el('input', { type: 'email', value: D.email }));
   em.addEventListener('input', function () { D.email = em.value; });
-  var nt = field(c3, 'ご希望・ご質問（任意）', el('textarea', {}));
+  var nt = GD
+    ? field(c3, 'メッセージ', el('textarea', { rows: '4', placeholder: '※ご一緒に申し込まれた方がいる場合は、その方のお名前を記入してください。\n※その他不安なことがある方はお気軽にお聞きください。' }))
+    : field(c3, 'ご希望・ご質問（任意）', el('textarea', {}));
   nt.addEventListener('input', function () { D.note = nt.value; });
   app.appendChild(c3);
 
@@ -1350,19 +1373,24 @@ function showReserveForm(kind) {
     var dates = D.dates.filter(function (d) { return d; });
     if (!dates.length) { err.textContent = '希望日を入れてください。'; return; }
     for (var i = 0; i < dates.length; i++) if (dates[i] < R.today) { err.textContent = '過去の日付は選べません。'; return; }
-    if (!(parseInt(D.count, 10) >= 1)) { err.textContent = '人数を入れてください。'; return; }
     if (!(parseInt(D.times, 10) >= 1)) { err.textContent = '本数を入れてください。'; return; }
     if (kind !== 'ショップ' && !D.name.trim()) { err.textContent = 'お名前を入れてください。'; return; }
+    if (GD) {
+      if (!D.lic.trim()) { err.textContent = 'ライセンスの種類を入れてください。'; return; }
+      if (D.exp === '' || !(parseInt(D.exp, 10) >= 0)) { err.textContent = '経験本数を入れてください。'; return; }
+      if (!D.rent) { err.textContent = 'レンタル器材の有無を選んでください。'; return; }
+      if (D.rent === 'あり' && !D.gear.trim()) { err.textContent = 'レンタル器材を記入してください。'; return; }
+    }
     var phone = normPhone(D.phone);
     if (!okPhone(phone)) { err.textContent = errText('bad_phone'); return; }
     var detail = kind === 'ガイド' ? ('希望 ' + parseInt(D.times, 10) + '本')
       : kind === 'セルフ' ? ('予定 ' + parseInt(D.times, 10) + '本')
       : ('ナイト' + D.night + '／' + D.kind + '／タンク ' + parseInt(D.times, 10) + '本');
     send.disabled = true; send.textContent = '送信中…';
-    api('reserveSubmit', { kind: kind, dates: dates, count: String(parseInt(D.count, 10)), detail: detail, note: D.note, name: D.name, phone: phone, email: D.email.trim() })
+    api('reserveSubmit', { kind: kind, dates: dates, count: '', detail: detail, note: (GD ? ('ライセンス：' + D.lic.trim() + '\n経験本数：' + parseInt(D.exp, 10) + '本\nレンタル器材：' + (D.rent === 'あり' ? 'あり（' + D.gear.trim() + '）' : 'なし') + (D.note.trim() ? '\nメッセージ：' + D.note.trim() : '')) : D.note), name: D.name, phone: phone, email: D.email.trim() })
       .then(function (r) {
         if (!r.ok) { send.disabled = false; send.textContent = 'この内容で予約する'; err.textContent = errText(r.error); return; }
-        showReserveDone(kind, r.dates, String(parseInt(D.count, 10)), detail);
+        showReserveDone(kind, r.dates, '', detail);
       }).catch(function () { send.disabled = false; send.textContent = 'この内容で予約する'; err.textContent = '通信に失敗しました。もう一度お試しください。'; });
   });
   bar([send, btn('戻る', 'rv-ghost', showReserveHome)]);
@@ -1387,7 +1415,7 @@ function showReserveDone(kind, dates, count, detail) {
   var self = kind === 'セルフ';
   var sum = el('div', { class: 'rv-sum' }, [
     el('div', { class: 't' }, [el('span', { text: kind + 'の予約' }), el('span', { text: self ? '受付済' : '確認中' })]),
-    el('div', { text: dates.map(fmtDate).join('、') + '\n' + count + '名' + (detail ? '／' + detail : '') })
+    el('div', { text: dates.map(fmtDate).join('、') + '\n' + (count ? count + '名' + (detail ? '／' : '') : '') + (detail || '') })
   ]);
   app.appendChild(sum);
 
