@@ -340,6 +340,31 @@ function select(opts, value) {
   return s;
 }
 
+// 生年月日: 年・月・日の3つのプルダウン（Androidの日付ピッカーは昔の年まで遡るのが大変なので）
+function birthPicker(value) {
+  var wrap = el('div', { class: 'birth3', style: 'display:flex;gap:6px' });
+  var now = new Date().getFullYear();
+  function sel(label, from, to, unit, w) {
+    var s = el('select', { style: 'flex:' + w }, [el('option', { value: '', text: label })]);
+    for (var n = from; n <= to; n++) s.appendChild(el('option', { value: String(n), text: n + unit }));
+    return s;
+  }
+  var y = el('select', { style: 'flex:1.4' }, [el('option', { value: '', text: '年' })]);
+  for (var n = now; n >= 1920; n--) y.appendChild(el('option', { value: String(n), text: n + '年' }));
+  var m = sel('月', 1, 12, '月', 1), d = sel('日', 1, 31, '日', 1);
+  wrap.appendChild(y); wrap.appendChild(m); wrap.appendChild(d);
+  function pad(n) { return ('0' + n).slice(-2); }
+  Object.defineProperty(wrap, 'value', {
+    get: function () { return (y.value && m.value && d.value) ? y.value + '-' + pad(m.value) + '-' + pad(d.value) : ''; },
+    set: function (v) {
+      var a = String(v || '').match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (a) { y.value = a[1]; m.value = String(+a[2]); d.value = String(+a[3]); } else { y.value = ''; m.value = ''; d.value = ''; }
+    }
+  });
+  wrap.value = value;
+  return wrap;
+}
+
 function showProfile() {
   clear();
   var p = S.profile || {};
@@ -352,7 +377,7 @@ function showProfile() {
   var f = {};
   f.name = field(c1, '氏名', el('input', { type: 'text', autocomplete: 'name', value: p.name || '' }));
   f.kana = field(c1, 'ふりがな', el('input', { type: 'text', value: p.kana || '' }));
-  f.birth = field(c1, '生年月日', el('input', { type: 'date', value: p.birth || '' }));
+  f.birth = field(c1, '生年月日', birthPicker(p.birth || ''));
   f.phone = field(c1, '電話番号', el('input', { type: 'tel', autocomplete: 'tel', value: p.phone || '', placeholder: '09012345678' }));
   f.zip = field(c1, '郵便番号', el('input', { type: 'tel', autocomplete: 'postal-code', value: p.zip || '', placeholder: '4100000' }));
   f.address = field(c1, '住所', el('input', { type: 'text', autocomplete: 'street-address', value: p.address || '' }));
@@ -828,7 +853,7 @@ function showShopForm(info) {
       var sex = field(x1, '性別', select(['男性', '女性'], g.sex));
       var age = field(x2, '年齢', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: g.age }));
       r1.appendChild(x1); r1.appendChild(x2); card.appendChild(r1);
-      var birth = field(card, '生年月日', el('input', { type: 'date', value: g.birth }));
+      var birth = field(card, '生年月日', birthPicker(g.birth));
       var r2 = el('div', { class: 'row2' }); var y1 = el('div'), y2 = el('div');
       var rank = field(y1, 'ランク', select(RANKS, g.rank));
       var dives = field(y2, '本数', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: g.dives }));
