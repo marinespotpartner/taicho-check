@@ -51,6 +51,7 @@ var ERRORS = {
   not_found: '名簿と一致しませんでした。入力を確かめてください。それでも登録できないときは、スタッフに連絡してください。',
   too_many: '入力の間違いが続いたため、しばらく時間をおいてからもう一度お試しください。',
   bad_input: '入力が足りません。みょうじ・なまえ・生年月日をすべて入れてください。',
+  bad_name: '氏名を入れてください（30文字まで）。',
   bad_answers: '回答に問題がありました。最初からやり直してください。'
 };
 
@@ -95,6 +96,10 @@ function showRegister(first) {
   var err = el('p', { class: 'err' });
   card.appendChild(err);
   app.appendChild(card);
+  var guestLink = el('button', { class: 'opt', type: 'button', text: '名簿にない方はこちら（今回のみ）' });
+  guestLink.style.width = '100%';
+  guestLink.addEventListener('click', showGuest);
+  app.appendChild(guestLink);
   var btn = el('button', { class: 'main', type: 'button', text: '登録する' });
   btn.addEventListener('click', function () {
     err.textContent = '';
@@ -111,11 +116,42 @@ function showRegister(first) {
   app.appendChild(el('div', { class: 'bar' }, [el('div', { class: 'inner' }, [btn])]));
 }
 
+function showGuest() {
+  clear();
+  app.appendChild(el('h1', { text: '名簿にない方（今回のみ）' }));
+  app.appendChild(el('p', { class: 'sub', text: '氏名を入れてください。今回だけの登録です。次回は、もう一度入れてください。' }));
+  var card = el('div', { class: 'card' });
+  var name = el('input', { type: 'text', autocomplete: 'off', placeholder: '例: 山田 太郎' });
+  card.appendChild(el('label', { text: '氏名（フルネーム）' })); card.appendChild(name);
+  card.appendChild(el('p', { class: 'note', text: '当日の受付で、スタッフが記入した氏名と同じ表記で入れてください。' }));
+  var err = el('p', { class: 'err' });
+  card.appendChild(err);
+  app.appendChild(card);
+  var back = el('button', { class: 'opt', type: 'button', text: '戻る' });
+  back.style.width = '100%';
+  back.addEventListener('click', function () { showRegister(); });
+  app.appendChild(back);
+  var btn = el('button', { class: 'main', type: 'button', text: '登録して体調チェックへ' });
+  btn.addEventListener('click', function () {
+    err.textContent = '';
+    btn.disabled = true;
+    api('registerGuest', { name: name.value }).then(function (r) {
+      if (!r.ok) { err.textContent = errText(r.error); btn.disabled = false; return; }
+      return api('init').then(function (r2) {
+        if (!r2.ok) { showMessage(errText(r2.error), true); return; }
+        questions = r2.questions;
+        showForm(r2);
+      });
+    }).catch(function () { err.textContent = '通信に失敗しました。もう一度お試しください。'; btn.disabled = false; });
+  });
+  app.appendChild(el('div', { class: 'bar' }, [el('div', { class: 'inner' }, [btn])]));
+}
+
 function showForm(info) {
   clear();
   answers = new Array(questions.length).fill(null);
   app.appendChild(el('h1', { text: '体調チェック' }));
-  app.appendChild(el('p', { class: 'sub', text: info.name + ' さん / 今日の体調を答えてください' }));
+  app.appendChild(el('p', { class: 'sub', text: info.name + ' さん' + (info.guest ? '（ゲスト）' : '') + ' / 今日の体調を答えてください' }));
   if (info.today) {
     app.appendChild(el('p', { class: 'note', text: '今日はすでに回答済みです（' + info.today.result + '）。回答し直すこともできます。' }));
   }
