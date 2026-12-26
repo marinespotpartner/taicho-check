@@ -51,7 +51,8 @@ var ERRORS = {
   not_found: '名簿と一致しませんでした。入力を確かめてください。それでも登録できないときは、スタッフに連絡してください。',
   too_many: '入力の間違いが続いたため、しばらく時間をおいてからもう一度お試しください。',
   bad_input: '入力が足りません。みょうじ・なまえ・生年月日をすべて入れてください。',
-  bad_name: '氏名を入れてください（30文字まで）。',
+  bad_name: 'みょうじ・なまえを、両方入れてください。',
+  not_hiragana: 'ひらがなで入れてください（スペースや漢字は使えません）。',
   bad_answers: '回答に問題がありました。最初からやり直してください。'
 };
 
@@ -119,11 +120,12 @@ function showRegister(first) {
 function showGuest() {
   clear();
   app.appendChild(el('h1', { text: '名簿にない方（今回のみ）' }));
-  app.appendChild(el('p', { class: 'sub', text: '氏名を入れてください。今回だけの登録です。次回は、もう一度入れてください。' }));
+  app.appendChild(el('p', { class: 'sub', text: 'みょうじとなまえを、ひらがなで入れてください。今回だけの登録です。次回は、もう一度入れてください。' }));
   var card = el('div', { class: 'card' });
-  var name = el('input', { type: 'text', autocomplete: 'off', placeholder: '例: 山田 太郎' });
-  card.appendChild(el('label', { text: '氏名（フルネーム）' })); card.appendChild(name);
-  card.appendChild(el('p', { class: 'note', text: '当日の受付で、スタッフが記入した氏名と同じ表記で入れてください。' }));
+  var myoji = el('input', { type: 'text', autocomplete: 'off', placeholder: '例: やまだ' });
+  var namae = el('input', { type: 'text', autocomplete: 'off', placeholder: '例: たろう' });
+  card.appendChild(el('label', { text: 'みょうじ（ひらがな）' })); card.appendChild(myoji);
+  card.appendChild(el('label', { text: 'なまえ（ひらがな）' })); card.appendChild(namae);
   var err = el('p', { class: 'err' });
   card.appendChild(err);
   app.appendChild(card);
@@ -135,7 +137,7 @@ function showGuest() {
   btn.addEventListener('click', function () {
     err.textContent = '';
     btn.disabled = true;
-    api('registerGuest', { name: name.value }).then(function (r) {
+    api('registerGuest', { myoji: myoji.value, namae: namae.value }).then(function (r) {
       if (!r.ok) { err.textContent = errText(r.error); btn.disabled = false; return; }
       return api('init').then(function (r2) {
         if (!r2.ok) { showMessage(errText(r2.error), true); return; }
