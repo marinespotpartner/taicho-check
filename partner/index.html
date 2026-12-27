@@ -311,7 +311,6 @@ function showHome() {
   }
   item('01', 'ガイド受付', 'ガイドツアーでご利用の方\nガイド申込書・体調チェック', startGuide);
   item('02', 'セルフ受付', 'セルフダイビングでご利用の方\n同意書・潜水計画・体調チェック', function () { S.flow = 'self'; start(); });
-  item('03', 'ショップ受付', 'ショップ（団体）でご利用の方', startShop);
   app.appendChild(list);
 
   var band = el('button', { class: 'rv-band', type: 'button' }, [el('span', {}, [el('b', { text: '予約' }), el('i', { text: '予約をする／確認する' })])]);
