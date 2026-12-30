@@ -1537,6 +1537,11 @@ function showReserveDone(kind, dates, count, detail) {
     ['02', self ? 'ご来店' : 'スタッフから連絡', self ? 'ご来店をお待ちしています。' : '内容を確認して、ご連絡します。連絡があるまで、予約はまだ確定していません。', RV_IC.chat, false],
     ['03', '当日', '受付で「' + kind + '受付」をお願いします。スタッフがご案内します。', RV_IC.flag, false]
   ];
+  if (kind === 'ガイド') steps = [
+    ['01', '予約', '予約が完了しました。', RV_IC.chk, true],
+    ['02', 'スタッフから連絡', '集合場所や集合時間、注意事項のご連絡をさせていただきます。', RV_IC.chat, false],
+    ['03', '当日', '当日、お待ちしております。', RV_IC.flag, false]
+  ];
   var box = el('div', { class: 'rv-steps' });
   steps.forEach(function (s, i) {
     var tl = el('div', { class: 'tl' }, [el('i', { text: s[0] }), el('div')]);
