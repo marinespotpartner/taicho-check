@@ -1279,11 +1279,26 @@ function showReserveForm(kind) {
   var prof = R.profile || {};
   var D = { dates: [R.today], count: '1', detail: '', note: '', name: kind === 'ショップ' ? '' : (prof.name || ''), phone: kind === 'ショップ' ? '' : (prof.phone || ''), email: '', times: ((kind === 'ガイド' || kind === 'セルフ') ? '3' : ''), night: '無', enr: '無', enrN: '', shopName: '', staffN: '', guestN: '', lic: '', exp: '', rent: '', gear: '', pick: '', cam: '', camType: '', lunch: 'あり', selfN: '1' };
   var GD = kind === 'ガイド';
+  D.gtype = '';
   rvHead(kind + 'の予約', false);
   app.appendChild(el('p', { class: 'sub', style: 'margin-top:14px', text: kind === 'セルフ' ? '来店予定をお知らせください（受付のみで、確定の連絡はありません）' : '希望をお知らせください。スタッフが確認してご連絡します。' }));
 
   var c1 = el('div', { class: 'card' });
   var datesBox = el('div');
+  if (GD) {
+    c1.appendChild(el('label', { text: 'ガイドの種類［必須］' }));
+    var gbox = el('div', { class: 'opts', style: 'margin-bottom:14px' });
+    var gbtns = ['フォトガイド', 'ファンダイビング'].map(function (v) {
+      var bt = el('button', { type: 'button', class: 'opt', text: v });
+      bt.addEventListener('click', function () {
+        D.gtype = v;
+        gbtns.forEach(function (x) { x.classList.toggle('sel', x === bt); });
+      });
+      gbox.appendChild(bt);
+      return bt;
+    });
+    c1.appendChild(gbox);
+  }
   c1.appendChild(el('label', { text: kind === 'ガイド' ? '希望日（複数選べます）' : (kind === 'セルフ' ? '来店日（複数選べます）' : '来店日') }));
   c1.appendChild(datesBox);
   var addBtn = null;
@@ -1470,6 +1485,7 @@ function showReserveForm(kind) {
       if (D.enr === '有' && !(parseInt(D.enrN, 10) >= 1)) { err.textContent = 'エンリッチの予定本数を入れてください。'; return; }
     }
     if (GD) {
+      if (!D.gtype) { err.textContent = 'ガイドの種類を選んでください。'; return; }
       if (!D.lic.trim()) { err.textContent = 'ライセンスの種類を入れてください。'; return; }
       if (D.exp === '' || !(parseInt(D.exp, 10) >= 0)) { err.textContent = '経験本数を入れてください。'; return; }
       if (!D.rent) { err.textContent = 'レンタル器材の有無を選んでください。'; return; }
@@ -1483,7 +1499,7 @@ function showReserveForm(kind) {
       : kind === 'セルフ' ? ('予定 ' + parseInt(D.times, 10) + '本')
       : ('スタッフ' + parseInt(D.staffN, 10) + '名／ゲスト' + parseInt(D.guestN, 10) + '名／ナイト' + D.night + '／エンリッチ' + (D.enr === '有' ? '有（' + parseInt(D.enrN, 10) + '本）' : '無') + '／タンク総本数 ' + parseInt(D.times, 10) + '本');
     send.disabled = true; send.textContent = '送信中…';
-    api('reserveSubmit', { kind: kind, dates: dates, count: (kind === 'ショップ' ? String(parseInt(D.staffN, 10) + parseInt(D.guestN, 10)) : (kind === 'セルフ' ? String(parseInt(D.selfN, 10)) : '')), detail: detail, note: (GD ? ('ライセンス：' + D.lic.trim() + '\n経験本数：' + parseInt(D.exp, 10) + '本\nレンタル器材：' + (D.rent === 'あり' ? 'あり（' + D.gear.trim() + '）' : 'なし') + (D.cam === 'あり' && D.camType.trim() ? '\nカメラ：' + D.camType.trim() : '') + (D.note.trim() ? '\nメッセージ：' + D.note.trim() : '')) : D.note), name: D.name.trim(), shopName: D.shopName.trim(), phone: phone, email: D.email.trim(), pick: GD ? D.pick : '', lunch: kind === 'ショップ' ? '' : D.lunch })
+    api('reserveSubmit', { kind: kind, dates: dates, count: (kind === 'ショップ' ? String(parseInt(D.staffN, 10) + parseInt(D.guestN, 10)) : (kind === 'セルフ' ? String(parseInt(D.selfN, 10)) : '')), detail: detail, note: (GD ? ('ライセンス：' + D.lic.trim() + '\n経験本数：' + parseInt(D.exp, 10) + '本\nレンタル器材：' + (D.rent === 'あり' ? 'あり（' + D.gear.trim() + '）' : 'なし') + (D.cam === 'あり' && D.camType.trim() ? '\nカメラ：' + D.camType.trim() : '') + (D.note.trim() ? '\nメッセージ：' + D.note.trim() : '')) : D.note), name: D.name.trim(), shopName: D.shopName.trim(), phone: phone, email: D.email.trim(), pick: GD ? D.pick : '', gtype: GD ? D.gtype : '', lunch: kind === 'ショップ' ? '' : D.lunch })
       .then(function (r) {
         if (!r.ok) { send.disabled = false; send.textContent = 'この内容で予約する'; err.textContent = errText(r.error); return; }
         showReserveDone(kind, r.dates, (kind === 'セルフ' ? String(parseInt(D.selfN, 10)) : ''), detail);
