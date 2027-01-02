@@ -166,6 +166,7 @@
   .rv-row .x i { display: block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 500; line-height: 1.6; color: #4a5f6d; white-space: pre-line; }
   .rv-home-sec { margin-top: 30px; padding-top: 0; border-top: 0; }
   .rv-home-sec .en { font-size: 11px; font-weight: 700; letter-spacing: .2em; color: #1f7fae; }
+.fixed-date { margin: 4px 0 14px; padding: 11px 14px; border-radius: 8px; background: var(--tint); color: var(--main); font-weight: 700; font-size: 16px; }
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
@@ -309,8 +310,8 @@ function showHome() {
     row.addEventListener('click', fn);
     list.appendChild(row);
   }
-  item('01', 'ガイド受付', 'ガイドツアーでご利用の方\nガイド申込書・体調チェック', startGuide);
-  item('02', 'セルフ受付', 'セルフダイビングでご利用の方\n同意書・潜水計画・体調チェック', function () { S.flow = 'self'; start(); });
+  item('01', 'ガイド受付', 'ガイドツアーでご利用の方\nガイド申込書・体調チェック', function () { goReception('guide'); });
+  item('02', 'セルフ受付', 'セルフダイビングでご利用の方\n同意書・潜水計画・体調チェック', function () { goReception('self'); });
   app.appendChild(list);
 
   var band = el('button', { class: 'rv-band', type: 'button' }, [el('span', {}, [el('b', { text: '予約' }), el('i', { text: '予約をする／確認する' })])]);
@@ -320,19 +321,42 @@ function showHome() {
   app.appendChild(err);
 }
 
+// 受付：初回登録がまだの人は、先に初回登録（ガイド・セルフ共通）→ そのまま選んだ受付へ
+function goReception(kind) {
+  S.skipPrev = false; S.today = null; S.guardian = { agree: false, name: '', phone: '' };
+  if (!S.init.registered) {
+    S.next = kind; S.flow = 'register'; S.mode = 'first';
+    S.profile = {}; S.photo = null;
+    showProfile();
+    return;
+  }
+  S.next = null;
+  if (kind === 'guide') startGuide(); else { S.flow = 'self'; start(); }
+}
+
+// 初回登録のすぐあとは、今入れた情報をそのまま使う（「変更はありますか？」は出さない）
+function continueAfterRegister() {
+  var kind = S.next; S.next = null;
+  S.skipPrev = true;
+  S.useExisting = true; S.quoteConsent = true; S.photo = null;
+  S.profile = Object.assign({}, S.init.profile);
+  if (kind === 'guide') { S.flow = 'guide'; S.retry = false; S.guideLast = null; if (isMinor()) showGuardian(); else showGuideForm(); }
+  else { S.flow = 'self'; showTerms(); }
+}
+
 function start() {
   if (S.mode === 'first') showProfile();
   else showTerms();
 }
 
 function afterTerms() {
-  if (S.mode === 'first') nextAfterProfileAndTerms();
+  if (S.mode === 'first' || S.skipPrev) nextAfterProfileAndTerms();
   else showUsePrev();
 }
 
 function nextAfterProfileAndTerms() {
-  if (S.flow === 'guide') { showGuideForm(); return; }
-  if (isMinor()) showGuardian(); else showPlan();
+  if (isMinor()) { showGuardian(); return; }   // 20歳未満は、ガイド・セルフとも保護者の同意
+  if (S.flow === 'guide') showGuideForm(); else showPlan();
 }
 
 // 1) お客様情報の入力
@@ -386,16 +410,20 @@ function showProfile() {
   clear();
   var p = S.profile || {};
   var G = S.flow === 'guide';
-  app.appendChild(el('h1', { text: S.flow === 'register' ? '事前情報登録' : (S.mode === 'first' ? '初回登録' : '情報の入れ直し') }));
-  app.appendChild(el('p', { class: 'sub', text: S.flow === 'register' ? 'ご来店の前に、ご自身の情報を登録してください。すべて入力してください。' : S.flow === 'shop' ? 'ショップ受付の前に、ご自身の情報を登録してください。すべて入力してください。' : (G ? 'ガイド申込書の内容です。すべて入力してください。' : 'セルフダイビング潜水同意書の内容です。すべて入力してください。') }));
+  var noOse = G || (S.flow === 'register' && S.next === 'guide');   // ガイドのお客様は、大瀬での経験本数を聞かない
+  app.appendChild(el('h1', { text: S.flow === 'register' ? (S.mode === 'first' ? '初回登録' : '登録情報の変更') : (S.mode === 'first' ? '初回登録' : '情報の入れ直し') }));
+  app.appendChild(el('p', { class: 'sub', text: S.flow === 'register' ? (S.next ? 'はじめての方は、受付の前にお客様情報を登録してください。すべて入力してください。' : 'ご自身の情報を登録してください。すべて入力してください。') : S.flow === 'shop' ? 'ショップ受付の前に、ご自身の情報を登録してください。すべて入力してください。' : (G ? 'ガイド申込書の内容です。すべて入力してください。' : 'セルフダイビング潜水同意書の内容です。すべて入力してください。') }));
 
-  if (S.mode === 'first') app.appendChild(el('div', { class: 'rv-note', text: S.flow === 'register' ? '登録は初回のみです。当日の受付では、この情報を使えます。' : '初回のみの登録です。次回以降省略されます。' }));
+  if (S.mode === 'first') app.appendChild(el('div', { class: 'rv-note', text: S.flow === 'register' ? '登録は初回のみです。次回からの受付では、この情報を使えます。' : '初回のみの登録です。次回以降省略されます。' }));
   var c1 = el('div', { class: 'card' });
   var f = {};
   f.name = field(c1, '氏名', el('input', { type: 'text', autocomplete: 'name', value: p.name || '' }));
   f.kana = field(c1, 'ふりがな', el('input', { type: 'text', value: p.kana || '' }));
   f.birth = field(c1, '生年月日', birthPicker(p.birth || ''));
+  f.sex = field(c1, '性別', select(['男性', '女性'], p.sex));
+  f.blood = field(c1, '血液型', select(['A', 'B', 'O', 'AB', 'わからない'], p.blood));
   f.phone = field(c1, '電話番号', el('input', { type: 'tel', autocomplete: 'tel', value: p.phone || '', placeholder: '09012345678' }));
+  f.email = field(c1, 'メールアドレス', el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', value: p.email || '' }));
   f.zip = field(c1, '郵便番号', el('input', { type: 'tel', autocomplete: 'postal-code', value: p.zip || '', placeholder: '4100000' }));
   f.address = field(c1, '住所', el('input', { type: 'text', autocomplete: 'street-address', value: p.address || '' }));
   app.appendChild(c1);
@@ -403,9 +431,8 @@ function showProfile() {
   var c2 = el('div', { class: 'card' });
   f.org = field(c2, '指導団体', select(ORGS, p.org));
   f.rank = field(c2, 'ランク', select(RANKS, p.rank));
-  f.dives = field(c2, '経験本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: p.dives || '' }));
-  if (!G) f.oseDives = field(c2, '大瀬での経験本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: p.oseDives || '' }));
-  f.lastDive = field(c2, '前回のダイビング実施日（初めての方は空欄）', el('input', { type: 'date', value: p.lastDive || '' }));
+  f.depth = field(c2, '経験最大深度（m）', el('input', { type: 'number', inputmode: 'decimal', min: '0', step: '0.1', value: p.depth || '' }));
+  if (!noOse) f.oseDives = field(c2, '大瀬での経験本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: p.oseDives || '' }));
   app.appendChild(c2);
 
   var c3 = el('div', { class: 'card' });
@@ -437,38 +464,43 @@ function showProfile() {
   var err = el('p', { class: 'err' });
   app.appendChild(err);
 
-  var next = btn(S.flow === 'register' ? '登録する' : '次へ', 'main', function () {
+  var next = btn(S.flow === 'register' ? (S.next ? '登録して受付へ進む' : '登録する') : '次へ', 'main', function () {
     var v = {};
     Object.keys(f).forEach(function (k) { v[k] = f[k].value.trim(); });
-    if (G) v.oseDives = (S.init.profile && S.init.profile.oseDives) || '';
+    if (noOse) v.oseDives = (S.init.profile && S.init.profile.oseDives) || '';
+    // 経験本数・前回のダイビング日は受付で毎回聞く。登録済みの人は今の値をそのまま残す
+    v.dives = (S.init.profile && S.init.profile.dives) || ''; v.lastDive = (S.init.profile && S.init.profile.lastDive) || '';
     if (isOwner()) {
       var dm = { name: 'テスト太郎', kana: 'てすと たろう', birth: '1990-01-01', phone: '09000000000', zip: '1000001', address: 'テスト住所',
-        org: 'SSI', rank: 'インストラクター', dives: '1', ecName: 'テスト', ecRel: '母', ecPhone: '09000000001' };
-      if (!G) dm.oseDives = '0';
+        org: 'SSI', rank: 'インストラクター', dives: '1', ecName: 'テスト', ecRel: '母', ecPhone: '09000000001', sex: '男性', blood: 'A', email: 'test@example.com', depth: '10' };
+      if (!noOse) dm.oseDives = '0';
       Object.keys(dm).forEach(function (k) { if (!v[k]) v[k] = dm[k]; });
       if (!S.photo) S.photo = dummyPhoto();
     }
-    var required = ['name', 'kana', 'birth', 'phone', 'zip', 'address', 'org', 'rank', 'dives', 'ecName', 'ecRel', 'ecPhone'];
-    if (!G) required.push('oseDives');
+    var required = ['name', 'kana', 'birth', 'sex', 'blood', 'phone', 'email', 'zip', 'address', 'org', 'rank', 'depth', 'ecName', 'ecRel', 'ecPhone'];
+    if (!noOse) required.push('oseDives');
     for (var i = 0; i < required.length; i++) {
       if (!v[required[i]]) { err.textContent = '入力が足りない項目があります。'; return; }
     }
-    if (!/^\d+$/.test(v.dives) || (v.oseDives !== '' && !/^\d+$/.test(v.oseDives))) { err.textContent = '本数は数字で入れてください。'; return; }
+    if ((v.dives !== '' && !/^\d+$/.test(v.dives)) || (v.oseDives !== '' && !/^\d+$/.test(v.oseDives))) { err.textContent = '本数は数字で入れてください。'; return; }
     v.phone = normPhone(v.phone); v.ecPhone = normPhone(v.ecPhone);
     if (!okPhone(v.phone)) { err.textContent = '電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email)) { err.textContent = 'メールアドレスを正しく入れてください。'; return; }
+    if (!/^\d+(\.\d)?$/.test(v.depth)) { err.textContent = '経験最大深度は、数字で入れてください。'; return; }
+    if (S.init.profile && S.init.profile.lastPlace) v.lastPlace = S.init.profile.lastPlace;
     if (!okPhone(v.ecPhone)) { err.textContent = '緊急連絡先の電話番号は、10〜11桁の数字で入れてください。'; return; }
     if (!S.photo) { err.textContent = 'ライセンスカードの写真を入れてください。'; return; }
     S.profile = v;
     if (S.flow === 'shop' || S.flow === 'register') {
       next.disabled = true; next.textContent = '登録中…';
-      api('profileSave', { profile: v, photo: S.photo }).then(function (r) {
-        if (!r.ok) { err.textContent = errText(r.error); next.disabled = false; next.textContent = S.flow === 'register' ? '登録する' : '次へ'; return; }
+      api('profileSave', { profile: v, photo: S.photo, forGuide: noOse }).then(function (r) {
+        if (!r.ok) { err.textContent = errText(r.error); next.disabled = false; next.textContent = S.flow === 'register' ? (S.next ? '登録して受付へ進む' : '登録する') : '次へ'; return; }
         S.init.registered = true; S.init.profile = v; S.mode = 'return';
-        if (S.flow === 'register') { showRegisterDone(); return; }
+        if (S.flow === 'register') { if (S.next) continueAfterRegister(); else showRegisterDone(); return; }
         showShopForm(S.shopInfo);
       }).catch(function () {
         err.textContent = '通信に失敗しました。もう一度お試しください。';
-        next.disabled = false; next.textContent = S.flow === 'register' ? '登録する' : '次へ';
+        next.disabled = false; next.textContent = S.flow === 'register' ? (S.next ? '登録して受付へ進む' : '登録する') : '次へ';
       });
       return;
     }
@@ -535,10 +567,10 @@ function showUsePrev() {
   app.appendChild(el('h1', { text: '以前のデータから変更はありますか？' }));
   var card = el('div', { class: 'card' });
   kv(card, [
-    ['氏名', p.name], ['ふりがな', p.kana], ['生年月日', p.birth], ['電話番号', p.phone],
+    ['氏名', p.name], ['ふりがな', p.kana], ['生年月日', p.birth ? p.birth.replace(/-/g, '/') + '（' + ageOn(p.birth, todayStr()) + '歳）' : ''], ['性別', p.sex], ['血液型', p.blood], ['電話番号', p.phone], ['メール', p.email],
     ['住所', p.zip + ' ' + p.address], ['指導団体', p.org], ['ランク', p.rank],
-    ['経験本数', p.dives + '本'], ['大瀬での経験本数', p.oseDives === '' ? '' : p.oseDives + '本'],
-    ['前回のダイビング', p.lastDive], ['緊急連絡先', p.ecName + '（' + p.ecRel + '）' + p.ecPhone]
+    ['経験最大深度', p.depth ? p.depth + 'm' : ''], ['大瀬での経験本数', p.oseDives === '' ? '' : p.oseDives + '本'],
+    ['緊急連絡先', p.ecName + '（' + p.ecRel + '）' + p.ecPhone]
   ]);
   app.appendChild(card);
   app.appendChild(el('p', { class: 'note', text: '「はい（変更する）」を選ぶと、情報を入れ直します。' }));
@@ -576,7 +608,7 @@ function showGuardian() {
   app.appendChild(el('h1', { text: '保護者の同意' }));
   app.appendChild(el('p', { class: 'sub', text: '20歳未満の方は、保護者の同意が必要です。' }));
   var card = el('div', { class: 'card' });
-  card.appendChild(el('div', { class: 'terms', text: '私は、上記の参加者の保護者（親権者）です。参加者が20歳未満であることを理解したうえで、本同意書の内容をすべて読み、参加者がスキューバダイビングを行うことに同意します。' }));
+  card.appendChild(el('div', { class: 'terms', text: S.flow === 'guide' ? '私は、参加者の保護者（親権者）です。参加者が20歳未満であることを理解したうえで、参加者がガイド付きのスキューバダイビングに参加することに同意します。' : '私は、上記の参加者の保護者（親権者）です。参加者が20歳未満であることを理解したうえで、本同意書の内容をすべて読み、参加者がスキューバダイビングを行うことに同意します。' }));
   var chk = el('input', { type: 'checkbox' });
   card.appendChild(el('label', { class: 'check' }, [chk, el('span', { text: '上記に同意します。' })]));
   var name = field(card, '保護者の氏名', el('input', { type: 'text', value: S.guardian.name }));
@@ -589,7 +621,7 @@ function showGuardian() {
     var gp = normPhone(phone.value);
     if (!okPhone(gp)) { err.textContent = '保護者の電話番号は、10〜11桁の数字で入れてください。（例：09012345678）'; return; }
     S.guardian = { agree: true, name: name.value.trim(), phone: gp };
-    showPlan();
+    if (S.flow === 'guide') showGuideForm(); else showPlan();
   })]);
 }
 
@@ -599,6 +631,7 @@ function showPlan() {
   if (!S.plan.length) S.plan = [{ date: todayStr(), place: '', en: '', ex: '', depth: '' }];
   app.appendChild(el('h1', { text: '潜水計画' }));
   app.appendChild(el('p', { class: 'sub', text: '潜る予定を入れてください。すべて必須です。' }));
+  var getToday = todayCard();
   var list = el('div');
   app.appendChild(list);
   var err = el('p', { class: 'err' });
@@ -608,7 +641,10 @@ function showPlan() {
     S.plan.forEach(function (d, i) {
       var card = el('div', { class: 'card dive' });
       card.appendChild(el('h2', { text: (i + 1) + '本目' }));
-      var date = field(card, '日付', el('input', { type: 'date', value: d.date }));
+      d.date = todayStr();   // 日付は受付する日（今日）を自動で入れる
+      card.appendChild(el('label', { text: '日付' }));
+      var date = el('p', { class: 'fixed-date', text: fmtDate(d.date) });
+      card.appendChild(date);
       var place = field(card, '潜水場所', el('input', { type: 'text', value: d.place, placeholder: '例: 湾内' }));
       var row = el('div', { class: 'row2' });
       var enBox = el('div'); var exBox = el('div');
@@ -617,7 +653,6 @@ function showPlan() {
       row.appendChild(enBox); row.appendChild(exBox);
       card.appendChild(row);
       var depth = field(card, '最大水深（m）', el('input', { type: 'number', inputmode: 'decimal', min: '0', step: '0.1', value: d.depth }));
-      date.addEventListener('input', function () { d.date = date.value; });
       place.addEventListener('input', function () { d.place = place.value; });
       en.addEventListener('input', function () { d.en = en.value; });
       ex.addEventListener('input', function () { d.ex = ex.value; });
@@ -631,7 +666,7 @@ function showPlan() {
     });
     var add = btn('＋ 1本追加', 'sub2', function () {
       var last = S.plan[S.plan.length - 1];
-      S.plan.push({ date: last ? last.date : todayStr(), place: '', en: '', ex: '', depth: '' });
+      S.plan.push({ date: todayStr(), place: '', en: '', ex: '', depth: '' });
       render();
     });
     list.appendChild(add);
@@ -640,6 +675,7 @@ function showPlan() {
   app.appendChild(err);
 
   bar([btn('次へ（体調チェック）', 'main', function () {
+    var te = getToday(); if (te) { err.textContent = te; return; }
     for (var i = 0; i < S.plan.length; i++) {
       var d = S.plan[i];
       if (isOwner()) {
@@ -709,6 +745,7 @@ function showHealth() {
       profile: S.useExisting ? null : S.profile,
       photo: S.useExisting ? null : S.photo,
       guardian: isMinor() ? S.guardian : null,
+      today: S.today,
       plan: S.plan.map(function (d) { return { date: d.date, place: d.place, en: d.en, ex: d.ex, depth: d.depth }; }),
       answers: S.answers
     };
@@ -948,9 +985,35 @@ function showShopResult(r) {
 function startGuide() {
   S.flow = 'guide';
   S.useExisting = false; S.quoteConsent = false; S.photo = null;
-  S.retry = false; S.guideLast = null;
+  S.retry = false; S.guideLast = null; S.today = null;
   S.profile = {};
   if (S.mode === 'first') showProfile(); else showUsePrev();
+}
+
+// 受付のたびに聞く「経験本数」「前回のダイビング日」（変わるので毎回）。ランクは登録の内容を使う
+function todayCard() {
+  var t = S.today || {};
+  var fresh = !S.useExisting || S.skipPrev;   // 今入れたばかりの情報なら、それを最初から入れておく
+  var pr = S.profile || {};
+  var c = el('div', { class: 'card' });
+  c.appendChild(el('h2', { text: '経験本数・前回のダイビング' }));
+  c.appendChild(el('p', { class: 'note', text: '変わるので、受付のたびに入れてください。' }));
+  var dives = field(c, '経験本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: t.dives || (fresh ? pr.dives : '') || '' }));
+  var needOse = S.flow === 'self' && !(pr.oseDives !== undefined && pr.oseDives !== '');   // ガイドで登録した人がセルフに来たときだけ
+  var ose = needOse ? field(c, '大瀬での経験本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '0', value: t.oseDives || '' })) : null;
+  var last = field(c, '前回のダイビング実施日（初めての方は空欄）', el('input', { type: 'date', max: todayStr(), value: t.lastDive || (fresh ? pr.lastDive : '') || '' }));
+  var lplace = field(c, '最終ダイビングの場所（初めての方は空欄）', el('input', { type: 'text', placeholder: '例）大瀬崎', value: t.lastPlace || '' }));
+  app.appendChild(c);
+  return function () {
+    var v = { dives: String(dives.value).trim(), lastDive: last.value, lastPlace: String(lplace.value).trim(), oseDives: ose ? String(ose.value).trim() : '' };
+    if (ose && isOwner() && !/^\d+$/.test(v.oseDives)) v.oseDives = '0';
+    if (isOwner() && !/^\d+$/.test(v.dives)) v.dives = '1';
+    S.today = v;
+    if (!/^\d+$/.test(v.dives)) return '経験本数を数字で入れてください。';
+    if (ose && !/^\d+$/.test(v.oseDives)) return '大瀬での経験本数を数字で入れてください。';
+    if (v.lastDive && v.lastDive > todayStr()) return '前回のダイビング日は、今日より前の日付を入れてください。';
+    return '';
+  };
 }
 
 function showGuideForm() {
@@ -960,20 +1023,38 @@ function showGuideForm() {
   app.appendChild(el('p', { class: 'sub', text: 'ご希望の内容を入力してください。' }));
 
   var c1 = el('div', { class: 'card' });
-  c1.appendChild(el('h2', { text: '予定潜水日・本数' }));
-  var d1 = field(c1, '予定潜水日', el('input', { type: 'date', value: G.d1 || todayStr() }));
+  c1.appendChild(el('h2', { text: '今日の潜水' }));
+  // 日付は受付する日（今日）を自動で入れる
+  var d1 = { value: todayStr() };
+  c1.appendChild(el('label', { text: '潜水日' }));
+  c1.appendChild(el('p', { class: 'fixed-date', text: fmtDate(todayStr()) }));
   var n1 = field(c1, '本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '1', value: G.n1 || '' }));
-  c1.appendChild(el('p', { class: 'note', text: '2日目以降もある場合は、下に入れてください（なければ空欄）。' }));
-  var d2 = field(c1, '2日目の予定潜水日', el('input', { type: 'date', value: G.d2 || '' }));
-  var n2 = field(c1, '2日目の本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '1', value: G.n2 || '' }));
+  // 連日の方：2日目を追加できる
+  var day2 = el('div', { class: 'day2' });
+  day2.appendChild(el('h2', { text: '2日目', style: 'margin-top:18px' }));
+  var tmr = new Date(); tmr.setDate(tmr.getDate() + 1);
+  var tmrStr = tmr.getFullYear() + '-' + ('0' + (tmr.getMonth() + 1)).slice(-2) + '-' + ('0' + tmr.getDate()).slice(-2);
+  var d2 = field(day2, '潜水日', el('input', { type: 'date', min: tmrStr, value: G.d2 || tmrStr }));
+  var n2 = field(day2, '本数（本）', el('input', { type: 'number', inputmode: 'numeric', min: '1', value: G.n2 || '' }));
+  var del2 = btn('2日目を消す', 'small', function () { d2.value = ''; n2.value = ''; day2.style.display = 'none'; add2.style.display = ''; });
+  day2.appendChild(del2);
+  var add2 = btn('＋ 日程を追加（連日の方）', 'sub2', function () { if (!d2.value) d2.value = tmrStr; day2.style.display = ''; add2.style.display = 'none'; });
+  add2.style.marginTop = '12px';
+  var has2 = !!(G.d2 || G.n2);
+  day2.style.display = has2 ? '' : 'none'; add2.style.display = has2 ? 'none' : '';
+  c1.appendChild(add2); c1.appendChild(day2);
   app.appendChild(c1);
+  var getToday = todayCard();
 
   var c2 = el('div', { class: 'card' });
-  var sex = field(c2, '性別', select(['男性', '女性'], G.sex));
-  var blood = field(c2, '血液型', select(['A', 'B', 'O', 'AB', 'わからない'], G.blood));
-  var email = field(c2, 'メールアドレス', el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', value: G.email || '' }));
-  var depth = field(c2, '経験最大深度（m）', el('input', { type: 'number', inputmode: 'decimal', min: '0', step: '0.1', value: G.depth || '' }));
-  var lastPlace = field(c2, '最終ダイビングの場所（初めての方は空欄）', el('input', { type: 'text', value: G.lastPlace || '' }));
+  // 性別・血液型・メールは初回登録で聞く。登録にない人（前からのお客様）だけ、ここで聞く
+  var PR = S.profile || {};
+  var none = { value: '' };
+  var sex = PR.sex ? none : field(c2, '性別', select(['男性', '女性'], G.sex));
+  var blood = PR.blood ? none : field(c2, '血液型', select(['A', 'B', 'O', 'AB', 'わからない'], G.blood));
+  var email = PR.email ? none : field(c2, 'メールアドレス', el('input', { type: 'email', autocomplete: 'email', inputmode: 'email', value: G.email || '' }));
+  var depth = PR.depth ? none : field(c2, '経験最大深度（m）', el('input', { type: 'number', inputmode: 'decimal', min: '0', step: '0.1', value: G.depth || '' }));
+  var lastPlace = none;   // 最終ダイビングの場所は「経験本数・前回のダイビング」の枠で毎回聞く
   var note = field(c2, 'その他希望など（不安な点も気軽にどうぞ）', el('textarea', { maxlength: '500' }));
   note.value = G.note || '';
   app.appendChild(c2);
@@ -983,7 +1064,7 @@ function showGuideForm() {
   var send = btn('次へ（体調チェック）', 'main', function () {
     err.textContent = '';
     var g = {
-      d1: d1.value, n1: n1.value.trim(), d2: d2.value, n2: n2.value.trim(),
+      d1: d1.value, n1: n1.value.trim(), d2: day2.style.display === 'none' ? '' : d2.value, n2: day2.style.display === 'none' ? '' : n2.value.trim(),
       sex: sex.value, blood: blood.value, email: email.value.trim(), depth: depth.value.trim(),
       lastPlace: lastPlace.value.trim(), note: note.value.trim()
     };
@@ -994,14 +1075,15 @@ function showGuideForm() {
       if (!g.blood) g.blood = 'A';
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.email)) g.email = 'test@example.com';
       if (!/^\d+(\.\d)?$/.test(g.depth)) g.depth = '10';
-      if (!g.lastPlace) g.lastPlace = 'テスト';
     }
     S.guide = g;
+    var te = getToday(); if (te) { err.textContent = te; return; }
     if (!g.d1 || !/^\d+$/.test(g.n1) || Number(g.n1) < 1) { err.textContent = '予定潜水日と本数を入れてください。'; return; }
-    if ((g.d2 || g.n2) && (!g.d2 || !/^\d+$/.test(g.n2) || Number(g.n2) < 1)) { err.textContent = '2日目は、日付と本数をどちらも入れてください（ない場合は両方空欄）。'; return; }
-    if (!g.sex || !g.blood) { err.textContent = '性別と血液型を選んでください。'; return; }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.email)) { err.textContent = 'メールアドレスを正しく入れてください。'; return; }
-    if (!/^\d+(\.\d)?$/.test(g.depth)) { err.textContent = '経験最大深度は、数字で入れてください。'; return; }
+    if ((g.d2 || g.n2) && (!g.d2 || !/^\d+$/.test(g.n2) || Number(g.n2) < 1)) { err.textContent = '2日目の潜水日と本数を入れてください（いらない場合は「2日目を消す」）。'; return; }
+    if (g.d2 && g.d2 <= g.d1) { err.textContent = '2日目は、明日以降の日付を選んでください。'; return; }
+    if ((!PR.sex && !g.sex) || (!PR.blood && !g.blood)) { err.textContent = '性別と血液型を選んでください。'; return; }
+    if (!PR.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g.email)) { err.textContent = 'メールアドレスを正しく入れてください。'; return; }
+    if (!PR.depth && !/^\d+(\.\d)?$/.test(g.depth)) { err.textContent = '経験最大深度は、数字で入れてください。'; return; }
     showGuideDaily();
   });
   bar([send]);
@@ -1061,6 +1143,8 @@ function submitGuide(next, err) {
     profile: (S.useExisting || S.retry === true) ? null : S.profile,
     photo: (S.useExisting || S.retry === true) ? null : S.photo,
     guide: S.guide,
+    guardian: (S.retry !== true && isMinor()) ? S.guardian : null,
+    today: S.retry === true ? null : S.today,
     answers: S.answers
   }).then(function (r) {
     if (!r.ok) {
@@ -1109,7 +1193,7 @@ function wantsPage(name) {
   return false;
 }
 
-// 事前情報登録：お客様情報（ライセンス写真つき）だけを先に登録する。同意書などは当日の受付で行う
+// 初回登録だけ先にやってもらうURL（?page=register）：お客様情報（ライセンス写真つき）だけを先に登録する。同意書などは当日の受付で行う
 function startRegister() {
   S.flow = 'register';
   S.mode = S.init.registered ? 'return' : 'first';
@@ -1119,8 +1203,8 @@ function startRegister() {
 
 function showRegisterDone() {
   showDone({
-    ok: true, title: '登録できました', label: '事前情報登録',
-    lines: [ownName() + ' 様', '当日は、受付を選んで進めてください。', '同意書や体調チェックは、当日の受付で行います。'],
+    ok: true, title: '登録できました', label: '初回登録',
+    lines: [ownName() + ' 様', '当日は、受付を選んで進めてください。', '同意書・ガイド申込書や体調チェックは、当日の受付で行います。'],
     buttons: [btn('閉じる', 'rv-main', closeWin)]
   });
 }
@@ -1277,7 +1361,8 @@ function showReserveForm(kind) {
   clear();
   var R = RV.info;
   var prof = R.profile || {};
-  var D = { dates: [R.today], count: '1', detail: '', note: '', name: kind === 'ショップ' ? '' : (prof.name || ''), phone: kind === 'ショップ' ? '' : (prof.phone || ''), email: '', times: ((kind === 'ガイド' || kind === 'セルフ') ? '3' : ''), night: '無', enr: '無', enrN: '', shopName: '', staffN: '', guestN: '', lic: '', exp: '', rent: '', gear: '', pick: '', cam: '', camType: '', lunch: 'あり', selfN: '1' };
+  var D = { dates: [R.today], count: '1', detail: '', note: '', name: kind === 'ショップ' ? '' : (prof.name || ''), phone: kind === 'ショップ' ? '' : (prof.phone || ''), email: '', times: ((kind === 'ガイド' || kind === 'セルフ') ? '3' : ''), night: '無', enr: '無', enrN: '', shopName: '', staffN: '', guestN: '', lic: '', exp: '',   // ライセンスと経験本数は変わるので、毎回入れてもらう
+     rent: '', gear: '', pick: '', cam: '', camType: '', lunch: '', age: '', selfN: '1' };
   var GD = kind === 'ガイド';
   D.gtype = '';
   rvHead(kind + 'の予約', false);
@@ -1348,12 +1433,8 @@ function showReserveForm(kind) {
   var times = field(b, kind === 'ガイド' ? '希望本数（本）' : (kind === 'セルフ' ? '予定本数（本）' : 'タンク総本数(予定)（本）'), el('input', { type: 'number', inputmode: 'numeric', min: '1', value: D.times }));
   times.addEventListener('input', function () { D.times = times.value; });
   c2.appendChild(b);
-  if (kind === 'セルフ') {
-    var selfN = field(c2, '予約人数（名）', el('input', { type: 'number', inputmode: 'numeric', min: '1', max: '99', value: D.selfN }));
-    selfN.addEventListener('input', function () { D.selfN = selfN.value; });
-  }
   if (kind !== 'ショップ') {
-    c2.appendChild(el('label', { text: '昼食（レストラン）の有無' }));
+    c2.appendChild(el('label', { text: '昼食（レストラン）の有無［必須］' }));
     var lbox = el('div', { class: 'opts' });
     var lbtns = ['あり', 'なし'].map(function (v) {
       var bt = el('button', { type: 'button', class: 'opt' + (v === D.lunch ? ' sel' : ''), text: v });
@@ -1365,6 +1446,7 @@ function showReserveForm(kind) {
       return bt;
     });
     c2.appendChild(lbox);
+    c2.appendChild(el('p', { class: 'note', style: 'margin-top:6px', text: '※レストランでお好きなものを注文して頂きます。' }));
   }
   if (kind !== 'ショップ') c2.appendChild(el('p', { class: 'rv-note', style: 'margin-top:12px', text: '※複数名でご予約希望の場合は、それぞれに申し込みをお願いします。' }));
   if (kind === 'ショップ') {
@@ -1403,6 +1485,9 @@ function showReserveForm(kind) {
   if (kind !== 'ショップ') {
     var nm = field(c3, GD ? 'お名前［必須］' : 'お名前', el('input', { type: 'text', value: D.name }));
     nm.addEventListener('input', function () { D.name = nm.value; });
+    if (!D.age && prof.birth && /^\d{4}-\d{2}-\d{2}$/.test(prof.birth)) D.age = String(ageOn(prof.birth, todayStr()));
+    var ag = field(c3, '年齢［必須］', el('input', { type: 'number', inputmode: 'numeric', min: '1', max: '99', placeholder: '例）30', value: D.age }));
+    ag.addEventListener('input', function () { D.age = ag.value; });
   }
   if (GD) {
     var lic = field(c3, 'ライセンスの種類［必須］', el('input', { type: 'text', placeholder: '例）SSI AOW', value: D.lic }));
@@ -1474,8 +1559,9 @@ function showReserveForm(kind) {
     if (!dates.length) { err.textContent = '希望日を入れてください。'; return; }
     for (var i = 0; i < dates.length; i++) if (dates[i] < R.today) { err.textContent = '過去の日付は選べません。'; return; }
     if (!(parseInt(D.times, 10) >= 1)) { err.textContent = '本数を入れてください。'; return; }
-    if (kind === 'セルフ' && !(parseInt(D.selfN, 10) >= 1 && parseInt(D.selfN, 10) <= 99)) { err.textContent = '予約人数を入れてください（1名以上）。'; return; }
+    if (kind !== 'ショップ' && !D.lunch) { err.textContent = '昼食の有無を選んでください。'; return; }
     if (kind !== 'ショップ' && !D.name.trim()) { err.textContent = 'お名前を入れてください。'; return; }
+    if (kind !== 'ショップ' && !(parseInt(D.age, 10) >= 1 && parseInt(D.age, 10) <= 99)) { err.textContent = '年齢を入れてください。'; return; }
     if (kind === 'ショップ') {
       if (!D.shopName.trim()) { err.textContent = 'ショップ名を入れてください。'; return; }
       if (!D.name.trim()) { err.textContent = 'スタッフ名を入れてください。'; return; }
@@ -1499,10 +1585,10 @@ function showReserveForm(kind) {
       : kind === 'セルフ' ? ('予定 ' + parseInt(D.times, 10) + '本')
       : ('スタッフ' + parseInt(D.staffN, 10) + '名／ゲスト' + parseInt(D.guestN, 10) + '名／ナイト' + D.night + '／エンリッチ' + (D.enr === '有' ? '有（' + parseInt(D.enrN, 10) + '本）' : '無') + '／タンク総本数 ' + parseInt(D.times, 10) + '本');
     send.disabled = true; send.textContent = '送信中…';
-    api('reserveSubmit', { kind: kind, dates: dates, count: (kind === 'ショップ' ? String(parseInt(D.staffN, 10) + parseInt(D.guestN, 10)) : (kind === 'セルフ' ? String(parseInt(D.selfN, 10)) : '')), detail: detail, note: (GD ? ('ライセンス：' + D.lic.trim() + '\n経験本数：' + parseInt(D.exp, 10) + '本\nレンタル器材：' + (D.rent === 'あり' ? 'あり（' + D.gear.trim() + '）' : 'なし') + (D.cam === 'あり' && D.camType.trim() ? '\nカメラ：' + D.camType.trim() : '') + (D.note.trim() ? '\nメッセージ：' + D.note.trim() : '')) : D.note), name: D.name.trim(), shopName: D.shopName.trim(), phone: phone, email: D.email.trim(), pick: GD ? D.pick : '', gtype: GD ? D.gtype : '', lunch: kind === 'ショップ' ? '' : D.lunch })
+    api('reserveSubmit', { kind: kind, dates: dates, count: (kind === 'ショップ' ? String(parseInt(D.staffN, 10) + parseInt(D.guestN, 10)) : ''), detail: detail, note: (GD ? ('年齢：' + parseInt(D.age, 10) + '歳\nライセンス：' + D.lic.trim() + '\n経験本数：' + parseInt(D.exp, 10) + '本\nレンタル器材：' + (D.rent === 'あり' ? 'あり（' + D.gear.trim() + '）' : 'なし') + (D.cam === 'あり' && D.camType.trim() ? '\nカメラ：' + D.camType.trim() : '') + (D.note.trim() ? '\nメッセージ：' + D.note.trim() : '')) : (kind === 'セルフ' ? ('年齢：' + parseInt(D.age, 10) + '歳' + (D.note.trim() ? '\n' + D.note.trim() : '')) : D.note)), name: D.name.trim(), shopName: D.shopName.trim(), phone: phone, email: D.email.trim(), pick: GD ? D.pick : '', gtype: GD ? D.gtype : '', lunch: kind === 'ショップ' ? '' : D.lunch })
       .then(function (r) {
         if (!r.ok) { send.disabled = false; send.textContent = 'この内容で予約する'; err.textContent = errText(r.error); return; }
-        showReserveDone(kind, r.dates, (kind === 'セルフ' ? String(parseInt(D.selfN, 10)) : ''), detail);
+        showReserveDone(kind, r.dates, '', detail);
       }).catch(function () { send.disabled = false; send.textContent = 'この内容で予約する'; err.textContent = '通信に失敗しました。もう一度お試しください。'; });
   });
   bar([send, btn('戻る', 'rv-ghost', showReserveHome)]);
